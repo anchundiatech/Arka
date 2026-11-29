@@ -1,5 +1,3 @@
-"use client";
-
 import type { BeneficiaryProfileDTO } from "@/hooks/useBeneficiaryDirectory";
 import type {
   ArkaBeneficiaryAccount,
@@ -35,41 +33,42 @@ export function BeneficiaryList({
   return (
     <section
       aria-labelledby="beneficiaries-heading"
-      className="rounded-xl border border-base-300 bg-base-100 p-5"
+      className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p className="eyebrow">Distribución</p>
           <h2
             id="beneficiaries-heading"
-            className="text-lg font-semibold text-base-content"
+            className="mt-1 font-display text-2xl font-semibold"
           >
             Beneficiarios registrados
           </h2>
-          <p className="mt-0.5 text-sm text-slate-700">
+          <p className="mt-2 text-sm text-base-content/70">
             Asignado:{" "}
-            <strong className="font-semibold text-base-content">
+            <strong className="font-semibold">
               {formatBpsAsPercent(vault.totalSharesBps)}
             </strong>{" "}
-            · Disponible por asignar: {formatBpsAsPercent(remainingBps)}
+            · Disponible: {formatBpsAsPercent(remainingBps)}
           </p>
         </div>
 
-        <span className="font-mono text-xs text-slate-700">
+        <span className="tabular font-mono text-xs text-base-content/70">
           Cobrados: {vault.claimedCount}/{vault.beneficiaryCount}
         </span>
       </div>
 
       <progress
         aria-label="Porcentaje total asignado a beneficiarios"
-        className="progress progress-primary mt-3 h-2.5 w-full bg-base-300"
+        className="progress progress-primary mt-4 h-2.5 w-full bg-base-300"
         value={vault.totalSharesBps}
         max={MAX_TOTAL_SHARES_BPS}
       />
 
       {beneficiaries.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-base-300 bg-base-200 p-4 text-sm text-slate-700">
-          Aún no hay beneficiarios registrados en esta bóveda.
-        </p>
+        <div className="alert alert-soft alert-info mt-4">
+          <span>Aún no hay beneficiarios registrados en esta bóveda.</span>
+        </div>
       ) : (
         <ul className="mt-4 divide-y divide-base-300 border-t border-base-300">
           {beneficiaries.map((beneficiary) => {
@@ -82,11 +81,11 @@ export function BeneficiaryList({
             return (
               <li
                 key={beneficiary.address.toBase58()}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
               >
                 <div>
                   {profile && (
-                    <p className="text-sm font-semibold text-base-content">
+                    <p className="text-sm font-semibold">
                       {profile.email}
                       {profile.fullName ? ` (${profile.fullName})` : ""}
                     </p>
@@ -95,13 +94,15 @@ export function BeneficiaryList({
                     href={getExplorerAddressUrl(walletAddr, solanaNetwork)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center font-mono text-xs sm:text-sm font-medium text-primary underline underline-offset-4"
+                    className="inline-block font-mono text-sm font-medium text-primary underline underline-offset-4"
                   >
                     {shortenAddress(walletAddr, 6)}
+                    <span aria-hidden="true"> ↗</span>
+                    <span className="sr-only"> (se abre en una pestaña nueva)</span>
                   </a>
-                  <p className="text-xs text-slate-700">
+                  <p className="tabular text-xs text-base-content/70">
                     Participación: {formatBpsAsPercent(beneficiary.shareBps)} (
-                    {formatBaseUnitsToUsdc(shareAmount)} USDC est.)
+                    {formatBaseUnitsToUsdc(shareAmount)} USDC estimados)
                   </p>
                 </div>
 
