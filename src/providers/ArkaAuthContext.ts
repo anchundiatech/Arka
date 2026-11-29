@@ -3,8 +3,13 @@
 import { createContext } from "react";
 import type { EmailLoginPhase } from "@/lib/auth/pollar-helpers";
 
+export interface SolanaAuthAdapterOption {
+  id: string;
+  label: string;
+  iconUrl: string | null;
+}
+
 export interface ArkaAuthContextValue {
-  /** True cuando NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY está configurada */
   configured: boolean;
   configStatus: "loading" | "ready" | "error" | "unconfigured";
   phase: EmailLoginPhase;
@@ -12,8 +17,11 @@ export interface ArkaAuthContextValue {
   verified: boolean;
   email: string | null;
   pendingEmail: string | null;
-  /** Dirección Solana generada/asociada por Pollar (si la app tiene Solana habilitado) */
   pollarSolanaAddress: string | null;
+  canSignWithPollar: boolean;
+  solanaAdapters: SolanaAuthAdapterOption[];
+  loginWithSolana: (provider: string) => void;
+  signWithPollar: ((transaction: string) => Promise<string>) | null;
   errorMessage: string | null;
   sendEmailCode: (email: string) => void;
   verifyEmailCode: (code: string) => void;
@@ -31,6 +39,10 @@ export const DEFAULT_ARKA_AUTH_CONTEXT: ArkaAuthContextValue = {
   email: null,
   pendingEmail: null,
   pollarSolanaAddress: null,
+  canSignWithPollar: false,
+  solanaAdapters: [],
+  loginWithSolana: () => {},
+  signWithPollar: null,
   errorMessage: null,
   sendEmailCode: () => {},
   verifyEmailCode: () => {},
