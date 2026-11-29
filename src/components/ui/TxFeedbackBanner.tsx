@@ -18,10 +18,10 @@ export function TxFeedbackBanner({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center gap-3 rounded-lg border border-base-300 bg-base-200 p-3 text-sm text-base-content"
+        className="alert alert-soft alert-info"
       >
         <span
-          className="loading loading-spinner loading-sm text-primary"
+          className="loading loading-spinner loading-sm text-info"
           aria-hidden="true"
         />
         <span>{loadingText}</span>
@@ -31,11 +31,8 @@ export function TxFeedbackBanner({
 
   if (state.status === "error") {
     return (
-      <div
-        role="alert"
-        className="rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
-      >
-        {state.errorMessage ?? "No se pudo completar la operación."}
+      <div role="alert" className="alert alert-soft alert-error">
+        <span>{state.errorMessage ?? "No se pudo completar la operación."}</span>
       </div>
     );
   }
@@ -44,24 +41,26 @@ export function TxFeedbackBanner({
     <div
       role="status"
       aria-live="polite"
-      className="rounded-lg border border-success bg-green-50 p-4 text-sm text-base-content"
+      className="alert alert-soft alert-success alert-vertical items-start gap-1"
     >
-      <p className="font-semibold text-success">
+      <span className="font-semibold">
         {state.successMessage ?? "Operación confirmada en Solana Devnet."}
-      </p>
+      </span>
       {state.signature && (
-        <p className="mt-1 break-all font-mono text-xs text-slate-700">
+        <span className="tabular break-all font-mono text-xs text-base-content/70">
           Firma: {state.signature}
-        </p>
+        </span>
       )}
       {state.explorerUrl && (
         <a
           href={state.explorerUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+          className="font-semibold text-primary underline underline-offset-4"
         >
           Ver transacción en Solana Explorer
+          <span aria-hidden="true"> ↗</span>
+          <span className="sr-only"> (se abre en una pestaña nueva)</span>
         </a>
       )}
     </div>
