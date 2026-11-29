@@ -23,8 +23,14 @@ export function DepositForm({
   const [amountInput, setAmountInput] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
+  const walletReady = userUsdcBalanceBaseUnits !== null;
+  const busy = disabled || !walletReady || txState.status === "loading";
+
   const handleUseMax = () => {
-    if (userUsdcBalanceBaseUnits === null || userUsdcBalanceBaseUnits <= BigInt(0)) {
+    if (
+      userUsdcBalanceBaseUnits === null ||
+      userUsdcBalanceBaseUnits <= BigInt(0)
+    ) {
       return;
     }
     const whole = userUsdcBalanceBaseUnits / BigInt(10 ** USDC_DECIMALS);
@@ -57,13 +63,19 @@ export function DepositForm({
     <form
       onSubmit={(event) => void handleSubmit(event)}
       noValidate
-      className="space-y-4 rounded-xl border border-base-300 bg-base-100 p-5"
+      className="space-y-4 rounded-box border border-base-300 bg-base-100 p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-base-content">
-          Aportar USDC a la bóveda
-        </h2>
-        <span className="font-mono text-xs text-slate-700">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="eyebrow">Aporte · USDC</p>
+          <h2 className="mt-1 font-display text-2xl font-semibold">
+            Aportar a la bóveda
+          </h2>
+        </div>
+        <span
+          id="deposit-balance"
+          className="tabular font-mono text-xs text-base-content/70"
+        >
           Disponible:{" "}
           {userUsdcBalanceBaseUnits !== null
             ? `${formatBaseUnitsToUsdc(userUsdcBalanceBaseUnits)} USDC`
@@ -71,16 +83,27 @@ export function DepositForm({
         </span>
       </div>
 
+      {!walletReady && (
+        <div className="alert alert-soft alert-info">
+          <span>
+            Conecta una cuenta Solana con saldo USDC en Devnet para poder
+            depositar.
+          </span>
+        </div>
+      )}
+
       {!hasUserUsdcAta && userUsdcBalanceBaseUnits !== null && (
-        <p className="rounded-lg border border-base-300 bg-base-200 p-3 text-xs text-slate-700">
-          Tu cuenta aún no tiene saldo USDC para este mint en Devnet.
-        </p>
+        <div className="alert alert-soft alert-warning">
+          <span>
+            Tu cuenta aún no tiene saldo USDC para este mint en Devnet.
+          </span>
+        </div>
       )}
 
       <div className="form-control w-full">
         <label
           htmlFor="deposit-usdc-input"
-          className="label pb-1.5 text-sm font-medium text-base-content"
+          className="label pb-1.5 text-sm font-medium"
         >
           Monto a depositar (USDC)
         </label>
@@ -89,24 +112,26 @@ export function DepositForm({
             id="deposit-usdc-input"
             type="text"
             inputMode="decimal"
-            disabled={disabled || txState.status === "loading"}
+            disabled={busy}
             value={amountInput}
+            aria-invalid={localError !== null}
+            aria-describedby={`deposit-balance${localError ? " deposit-error" : ""}`}
             onChange={(event) => {
               setAmountInput(event.target.value);
               if (localError) setLocalError(null);
             }}
             placeholder="25.00"
-            className="input input-bordered min-h-11 flex-1 border-base-300 bg-base-100 font-mono text-sm text-base-content"
+            className="input input-bordered min-h-11 flex-1 font-mono text-sm"
           />
           <button
             type="button"
             disabled={
-              disabled ||
-              !userUsdcBalanceBaseUnits ||
+              busy ||
+              userUsdcBalanceBaseUnits === null ||
               userUsdcBalanceBaseUnits <= BigInt(0)
             }
             onClick={handleUseMax}
-            className="btn btn-outline min-h-11 border-base-300 px-3 text-xs font-medium text-base-content"
+            className="btn btn-outline min-h-11 border-base-300 px-3 text-xs font-medium"
           >
             Máximo
           </button>
@@ -114,11 +139,8 @@ export function DepositForm({
       </div>
 
       {localError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
-        >
-          {localError}
+        <div id="deposit-error" role="alert" className="alert alert-soft alert-error">
+          <span>{localError}</span>
         </div>
       )}
 
@@ -129,7 +151,7 @@ export function DepositForm({
 
       <button
         type="submit"
-        disabled={disabled || txState.status === "loading"}
+        disabled={busy}
         className="btn btn-primary min-h-11 w-full text-sm font-semibold sm:w-auto sm:px-6"
       >
         {txState.status === "loading" ? "Depositando..." : "Depositar USDC"}
