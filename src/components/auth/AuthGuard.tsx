@@ -4,56 +4,70 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useArkaAuth } from "@/hooks/useArkaAuth";
+import { useDevnetSigner } from "@/hooks/useDevnetSigner";
 
 export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { configured, configStatus, isAuthenticated } = useArkaAuth();
+  const { connected, connecting } = useDevnetSigner();
+
+  const hasSession = isAuthenticated || connected;
+  const checkingPollar = !connected && configured && configStatus === "loading";
+  const isChecking = connecting || checkingPollar;
 
   useEffect(() => {
-    if (!configured) {
+    if (isChecking || hasSession) {
       return;
     }
-    if (configStatus !== "loading" && !isAuthenticated) {
+    if (configured || !connecting) {
       router.replace("/login");
     }
-  }, [configStatus, configured, isAuthenticated, router]);
+  }, [configured, connecting, hasSession, isChecking, router]);
 
-  if (!configured) {
+  if (!configured && !connected && !connecting) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-12">
-        <div className="rounded-xl border border-warning bg-base-100 p-6">
-          <h1 className="text-xl font-semibold text-base-content">
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-12"
+      >
+        <div role="alert" className="alert alert-soft alert-warning alert-vertical items-start gap-3 p-6">
+          <h1 className="font-display text-2xl font-semibold">
             Configuración de Pollar pendiente
           </h1>
-          <p className="mt-2 text-sm text-slate-700">
+          <p className="text-sm text-base-content/75">
             Para proteger el acceso por correo electrónico, agrega{" "}
-            <code className="rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs">
+            <code className="rounded-field bg-base-200 px-1.5 py-0.5 font-mono text-xs">
               NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY
             </code>{" "}
-            en tu archivo <code className="font-mono text-xs">.env.local</code>.
+            en tu archivo <code className="font-mono text-xs">.env.local</code>, o inicia sesión conectando tu wallet Solana.
           </p>
-          <div className="mt-5">
-            <Link
-              href="/login"
-              className="btn btn-primary min-h-11 px-5 text-sm font-semibold"
-            >
-              Ir a inicio de sesión
-            </Link>
-          </div>
+          <Link
+            href="/login"
+            className="btn btn-primary min-h-11 px-5 text-sm font-semibold"
+          >
+            Ir a inicio de sesión
+          </Link>
         </div>
       </main>
     );
   }
 
-  if (configStatus === "loading" || !isAuthenticated) {
+  if (isChecking || !hasSession) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4 py-12">
-        <div className="flex items-center gap-3 rounded-lg border border-base-300 bg-base-100 px-6 py-4">
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4 py-12"
+      >
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-3 rounded-field border border-base-300 bg-base-100 px-6 py-4"
+        >
           <span
             className="loading loading-spinner loading-md text-primary"
             aria-hidden="true"
           />
-          <span className="text-sm text-slate-700">
+          <span className="text-sm text-base-content/70">
             Verificando sesión...
           </span>
         </div>
