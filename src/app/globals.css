@@ -94,3 +94,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Reserva el espacio de la barra lateral fija (solo en pantallas grandes y
+   solo en las páginas que la muestran; la portada y el login no la tienen). */
+@media (width >= 64rem) {
+  body:has(#arka-sidebar) {
+    padding-left: 16rem;
+  }
+}

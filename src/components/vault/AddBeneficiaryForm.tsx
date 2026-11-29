@@ -11,7 +11,6 @@ import {
   formatBpsAsPercent,
   MAX_TOTAL_SHARES_BPS,
 } from "@/lib/solana/amounts";
-import { shortenAddress } from "@/lib/solana/signer";
 import { validateAddBeneficiaryInput } from "@/lib/solana/vault-validation";
 import { TxFeedbackBanner } from "@/components/ui/TxFeedbackBanner";
 
@@ -133,13 +132,13 @@ export function AddBeneficiaryForm({
           id="beneficiary-quota"
           className="font-mono text-xs text-base-content/70"
         >
-          Cupo restante: {formatBpsAsPercent(remainingBps)}
+          Por asignar: {formatBpsAsPercent(remainingBps)}
         </span>
       </div>
 
       {isFull ? (
         <div className="alert alert-soft alert-info">
-          <span>Ya se asignó el 100 % de participación entre los beneficiarios.</span>
+          <span>Ya se repartió el 100 % del fondo entre los beneficiarios.</span>
         </div>
       ) : (
         <>
@@ -176,7 +175,7 @@ export function AddBeneficiaryForm({
                   : "btn-outline border-base-300"
               }`}
             >
-              Por dirección Solana
+              Avanzado: código de cuenta
             </button>
           </div>
 
@@ -226,8 +225,8 @@ export function AddBeneficiaryForm({
                         ? `: ${resolvedProfile.fullName}`
                         : ""}
                     </span>
-                    <span className="font-mono text-base-content/70">
-                      Solana: {shortenAddress(resolvedProfile.walletAddress, 6)}
+                    <span className="text-base-content/70">
+                      Recibirá su apoyo en la billetera vinculada a su correo.
                     </span>
                   </div>
                 )}
@@ -239,8 +238,12 @@ export function AddBeneficiaryForm({
                 htmlFor="beneficiary-wallet-input"
                 className="label pb-1.5 text-sm font-medium"
               >
-                Dirección Solana del beneficiario
+                Código de cuenta del beneficiario
               </label>
+              <p className="-mt-0.5 mb-1.5 text-xs text-base-content/60">
+                Solo si el beneficiario usa su propia billetera digital. Si no,
+                regístralo por correo.
+              </p>
               <input
                 id="beneficiary-wallet-input"
                 type="text"
@@ -252,7 +255,7 @@ export function AddBeneficiaryForm({
                   setWalletInput(event.target.value);
                   if (localError) setLocalError(null);
                 }}
-                placeholder="Ej. 4mSqyfgNURaQS2v9FkuntZNYFp4fRgoo2fwK24hsMBXv"
+                placeholder="Pega el código que te compartió"
                 className="input input-bordered min-h-11 w-full font-mono text-sm"
               />
             </div>
@@ -263,7 +266,7 @@ export function AddBeneficiaryForm({
               htmlFor="beneficiary-percent-input"
               className="label pb-1.5 text-sm font-medium"
             >
-              Porcentaje de asignación (1 % – 100 %)
+              ¿Qué parte del fondo recibirá? (1 % – 100 %)
             </label>
             <input
               id="beneficiary-percent-input"
@@ -290,7 +293,7 @@ export function AddBeneficiaryForm({
 
           <TxFeedbackBanner
             state={txState}
-            loadingText="Registrando beneficiario en Solana Devnet..."
+            loadingText="Registrando beneficiario..."
           />
 
           <button

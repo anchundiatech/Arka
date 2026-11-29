@@ -54,7 +54,7 @@ export function BeneficiaryList({
         </div>
 
         <span className="tabular font-mono text-xs text-base-content/70">
-          Cobrados: {vault.claimedCount}/{vault.beneficiaryCount}
+          Ya cobraron: {vault.claimedCount} de {vault.beneficiaryCount}
         </span>
       </div>
 
@@ -84,25 +84,28 @@ export function BeneficiaryList({
                 className="flex flex-wrap items-center justify-between gap-3 py-4"
               >
                 <div>
-                  {profile && (
-                    <p className="text-sm font-semibold">
-                      {profile.email}
-                      {profile.fullName ? ` (${profile.fullName})` : ""}
-                    </p>
+                  <p className="text-sm font-semibold">
+                    {profile
+                      ? (profile.fullName ?? profile.email)
+                      : "Beneficiario sin correo vinculado"}
+                  </p>
+                  {profile?.fullName && (
+                    <p className="text-xs text-base-content/70">{profile.email}</p>
                   )}
                   <a
                     href={getExplorerAddressUrl(walletAddr, solanaNetwork)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block font-mono text-sm font-medium text-primary underline underline-offset-4"
+                    title={walletAddr}
+                    className="inline-block text-xs text-primary underline underline-offset-4"
                   >
-                    {shortenAddress(walletAddr, 6)}
+                    {profile ? "Ver registro público" : `Cuenta ${shortenAddress(walletAddr, 4)}`}
                     <span aria-hidden="true"> ↗</span>
                     <span className="sr-only"> (se abre en una pestaña nueva)</span>
                   </a>
                   <p className="tabular text-xs text-base-content/70">
-                    Participación: {formatBpsAsPercent(beneficiary.shareBps)} (
-                    {formatBaseUnitsToUsdc(shareAmount)} USDC estimados)
+                    Recibe {formatBpsAsPercent(beneficiary.shareBps)} · aprox. US${" "}
+                    {formatBaseUnitsToUsdc(shareAmount)}
                   </p>
                 </div>
 

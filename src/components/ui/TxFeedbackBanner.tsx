@@ -4,7 +4,7 @@ import type { TxActionState } from "@/hooks/useTxAction";
 
 export function TxFeedbackBanner({
   state,
-  loadingText = "Esperando firma y confirmación en Solana Devnet...",
+  loadingText = "Procesando tu operación... esto suele tardar unos segundos.",
 }: {
   state: TxActionState;
   loadingText?: string;
@@ -44,13 +44,8 @@ export function TxFeedbackBanner({
       className="alert alert-soft alert-success alert-vertical items-start gap-1"
     >
       <span className="font-semibold">
-        {state.successMessage ?? "Operación confirmada en Solana Devnet."}
+        {state.successMessage ?? "¡Listo! La operación se completó."}
       </span>
-      {state.signature && (
-        <span className="tabular break-all font-mono text-xs text-base-content/70">
-          Firma: {state.signature}
-        </span>
-      )}
       {state.explorerUrl && (
         <a
           href={state.explorerUrl}
@@ -58,7 +53,7 @@ export function TxFeedbackBanner({
           rel="noopener noreferrer"
           className="font-semibold text-primary underline underline-offset-4"
         >
-          Ver transacción en Solana Explorer
+          Ver comprobante
           <span aria-hidden="true"> ↗</span>
           <span className="sr-only"> (se abre en una pestaña nueva)</span>
         </a>

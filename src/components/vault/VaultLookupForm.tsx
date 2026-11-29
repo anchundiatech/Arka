@@ -13,11 +13,11 @@ export function VaultLookupForm() {
     event.preventDefault();
     const parsed = parseSolanaPublicKey(addressInput);
     if (!parsed) {
-      setError("Ingresa una dirección Solana válida en formato base58.");
+      setError("Ese código no es válido. Revisa que lo hayas copiado completo.");
       return;
     }
     setError(null);
-    router.push(`/dashboard/vault/${parsed.toBase58()}`);
+    router.push(`/vault/${parsed.toBase58()}`);
   };
 
   return (
@@ -26,14 +26,14 @@ export function VaultLookupForm() {
       noValidate
       className="rounded-box border border-base-300 bg-base-100 p-5"
     >
-      <p className="eyebrow">Consulta directa</p>
+      <p className="eyebrow">¿Te compartieron una bóveda?</p>
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="form-control w-full flex-1">
           <label
             htmlFor="vault-lookup-input"
             className="label pb-1.5 text-sm font-medium"
           >
-            Abrir una bóveda por dirección
+            Código de la bóveda
           </label>
           <input
             id="vault-lookup-input"
@@ -45,7 +45,9 @@ export function VaultLookupForm() {
               setAddressInput(event.target.value);
               if (error) setError(null);
             }}
-            placeholder="Dirección PDA de la bóveda en Devnet"
+            placeholder="Pega aquí el código que te enviaron"
+            autoComplete="off"
+            spellCheck={false}
             className="input input-bordered min-h-11 w-full font-mono text-sm"
           />
         </div>
