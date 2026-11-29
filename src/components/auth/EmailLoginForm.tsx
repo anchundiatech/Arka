@@ -27,6 +27,7 @@ export function EmailLoginForm() {
   const isAwaitingCode = phase === "awaiting_code" || phase === "verifying";
   const isSending = phase === "sending";
   const isVerifying = phase === "verifying";
+  const errorId = isAwaitingCode ? "otp-error" : "email-error";
 
   const handleSendCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -58,30 +59,32 @@ export function EmailLoginForm() {
 
   if (!configured) {
     return (
-      <div
-        role="alert"
-        className="rounded-lg border border-warning bg-base-100 p-4 text-sm text-base-content"
-      >
-        <p className="font-semibold text-warning">Configuración requerida</p>
-        <p className="mt-1 text-slate-700">
+      <div role="alert" className="alert alert-soft alert-warning alert-vertical items-start gap-2">
+        <span className="font-semibold">Configuración de acceso pendiente</span>
+        <span className="text-sm text-base-content/75">
           Define{" "}
-          <code className="rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs">
-            Lo sentimos, verrifica tu conexión de red y vuelve a intentarlo.
+          <code className="rounded-field bg-base-200 px-1.5 py-0.5 font-mono text-xs">
+            NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY
           </code>{" "}
-       
-        </p>
+          en tu archivo <code className="font-mono text-xs">.env.local</code> y
+          reinicia el servidor para habilitar el ingreso por correo.
+        </span>
       </div>
     );
   }
 
   if (configStatus === "loading") {
     return (
-      <div className="flex min-h-32 items-center justify-center rounded-lg border border-base-300 bg-base-100 p-6">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-32 items-center justify-center gap-3 rounded-field border border-base-300 bg-base-200 p-6"
+      >
         <span
           className="loading loading-spinner loading-md text-primary"
           aria-hidden="true"
         />
-        <span className="ml-3 text-sm text-slate-700">
+        <span className="text-sm text-base-content/70">
           Cargando opciones de acceso...
         </span>
       </div>
@@ -90,21 +93,16 @@ export function EmailLoginForm() {
 
   if (configStatus === "error") {
     return (
-      <div
-        role="alert"
-        className="rounded-lg border border-error bg-base-100 p-5 text-sm"
-      >
-        <p className="font-semibold text-error">
-          No se pudo conectar con Pollar
-        </p>
-        <p className="mt-1 text-slate-700">
+      <div role="alert" className="alert alert-soft alert-error alert-vertical items-start gap-3">
+        <span className="font-semibold">No se pudo conectar con Pollar</span>
+        <span className="text-sm text-base-content/75">
           Verifica tu conexión o la clave pública configurada e inténtalo de
           nuevo.
-        </p>
+        </span>
         <button
           type="button"
           onClick={retryConfig}
-          className="btn btn-outline mt-4 min-h-11 border-base-300 text-base-content"
+          className="btn btn-outline min-h-11 border-base-300 text-sm"
         >
           Reintentar
         </button>
@@ -115,22 +113,19 @@ export function EmailLoginForm() {
   const displayedError = localError ?? errorMessage;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {displayedError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
-        >
-          {displayedError}
+        <div id={errorId} role="alert" className="alert alert-soft alert-error">
+          <span>{displayedError}</span>
         </div>
       )}
 
       {!isAwaitingCode ? (
-        <form onSubmit={handleSendCode} noValidate className="space-y-4">
+        <form onSubmit={handleSendCode} noValidate className="space-y-5">
           <div className="form-control w-full">
             <label
               htmlFor="arka-email-input"
-              className="label pb-1.5 text-sm font-medium text-base-content"
+              className="label pb-1.5 text-sm font-medium"
             >
               Correo electrónico
             </label>
@@ -142,19 +137,21 @@ export function EmailLoginForm() {
               required
               disabled={isSending}
               value={emailInput}
+              aria-invalid={displayedError !== null}
+              aria-describedby={displayedError ? errorId : undefined}
               onChange={(event) => {
                 setEmailInput(event.target.value);
                 if (localError) setLocalError(null);
               }}
               placeholder="nombre@ejemplo.com"
-              className="input input-bordered min-h-11 w-full border-base-300 bg-base-100 text-base-content"
+              className="input input-bordered min-h-11 w-full"
             />
           </div>
 
           <button
             type="submit"
             disabled={isSending}
-            className="btn btn-primary min-h-11 w-full text-sm font-semibold"
+            className="btn btn-primary min-h-12 w-full text-sm font-semibold"
           >
             {isSending ? (
               <>
@@ -170,10 +167,10 @@ export function EmailLoginForm() {
           </button>
         </form>
       ) : (
-        <form onSubmit={handleVerifyCode} noValidate className="space-y-4">
-          <p className="text-sm text-slate-700">
+        <form onSubmit={handleVerifyCode} noValidate className="space-y-5">
+          <p className="text-sm text-base-content/75">
             Enviamos un código de verificación a{" "}
-            <strong className="font-semibold text-base-content">
+            <strong className="font-semibold">
               {pendingEmail ?? emailInput}
             </strong>
             .
@@ -182,7 +179,7 @@ export function EmailLoginForm() {
           <div className="form-control w-full">
             <label
               htmlFor="arka-otp-input"
-              className="label pb-1.5 text-sm font-medium text-base-content"
+              className="label pb-1.5 text-sm font-medium"
             >
               Código de verificación
             </label>
@@ -191,16 +188,20 @@ export function EmailLoginForm() {
               name="code"
               type="text"
               inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
               autoComplete="one-time-code"
               required
               disabled={isVerifying}
               value={codeInput}
+              aria-invalid={displayedError !== null}
+              aria-describedby={displayedError ? errorId : undefined}
               onChange={(event) => {
                 setCodeInput(event.target.value);
                 if (localError) setLocalError(null);
               }}
               placeholder="123456"
-              className="input input-bordered min-h-11 w-full border-base-300 bg-base-100 font-mono text-base tracking-widest text-base-content"
+              className="input input-bordered min-h-11 w-full font-mono tracking-widest"
             />
           </div>
 
@@ -226,7 +227,7 @@ export function EmailLoginForm() {
               type="button"
               disabled={isVerifying}
               onClick={handleReset}
-              className="btn btn-outline min-h-11 border-base-300 text-sm text-base-content"
+              className="btn btn-outline min-h-11 border-base-300 text-sm"
             >
               Cambiar correo
             </button>
