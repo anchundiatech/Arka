@@ -10,6 +10,7 @@ import {
 } from "react";
 import { PollarProvider, usePollar } from "@pollar/react";
 import type { AuthState } from "@pollar/core";
+import { solanaWalletStandardAdapters } from "@pollar/solana-wallet-standard-adapter";
 import {
   ConnectionProvider,
   WalletProvider,
@@ -32,7 +33,6 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
   const {
     isAuthenticated,
     verified,
-    wallets,
     login,
     getClient,
     configStatus,
@@ -73,9 +73,44 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
     await client.logout();
   }, [client]);
 
+  const loginWithSolana = useCallback(
+    (provider: string) => {
+      login({ provider });
+    },
+    [login],
+  );
+
+  const externalSolanaAddress = useMemo(() => {
+    const wallet = client.getWallet();
+    if (wallet?.chain !== "SOLANA" || wallet.custody !== "external") {
+      return null;
+    }
+    return wallet.address;
+  }, [authState, client, isAuthenticated]);
+
+  const solanaAdapters = useMemo(
+    () =>
+      client
+        .listWalletAdapters()
+        .filter((item) => item.chain === "SOLANA")
+        .map((item) => ({
+          id: item.id,
+          label: item.meta.label,
+          iconUrl: item.meta.iconUrl ?? null,
+        })),
+    [client],
+  );
+
+  const signWithPollar = useMemo(
+    () =>
+      externalSolanaAddress
+        ? (transaction: string) => client.signSolanaTransaction(transaction)
+        : null,
+    [client, externalSolanaAddress],
+  );
+
   const value = useMemo<ArkaAuthContextValue>(() => {
     const profile = client.getUserProfile();
-    const solanaWallet = wallets.find((w) => w.chain === "SOLANA") ?? null;
     const pendingEmail =
       authState.step === "sending_email" ||
       authState.step === "entering_code" ||
@@ -98,7 +133,11 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
       verified,
       email: profile?.mail ?? profile?.providers.email?.address ?? null,
       pendingEmail,
-      pollarSolanaAddress: solanaWallet?.address ?? null,
+      pollarSolanaAddress: externalSolanaAddress,
+      canSignWithPollar: Boolean(externalSolanaAddress && signWithPollar),
+      solanaAdapters,
+      loginWithSolana,
+      signWithPollar,
       errorMessage,
       sendEmailCode,
       verifyEmailCode,
@@ -111,13 +150,16 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
     cancelLogin,
     client,
     configStatus,
+    externalSolanaAddress,
     isAuthenticated,
+    loginWithSolana,
     logout,
     retryConfig,
     sendEmailCode,
+    signWithPollar,
+    solanaAdapters,
     verified,
     verifyEmailCode,
-    wallets,
   ]);
 
   return (
@@ -148,6 +190,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
       email: null,
       pendingEmail: null,
       pollarSolanaAddress: null,
+      canSignWithPollar: false,
+      solanaAdapters: [],
+      loginWithSolana: () => {},
+      signWithPollar: null,
       errorMessage: publicConfig.pollarPublishableKey
         ? null
         : "Falta configurar NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY en .env.local para habilitar el acceso por correo.",
@@ -160,9 +206,20 @@ export function AppProviders({ children }: { children: ReactNode }) {
     [publicConfig.pollarPublishableKey],
   );
 
+  const pollarClientConfig = useMemo(() => {
+    const apiKey = publicConfig.pollarPublishableKey;
+    if (!apiKey) {
+      return null;
+    }
+    return {
+      apiKey,
+      walletAdapters: isClient ? [...solanaWalletStandardAdapters()] : [],
+    };
+  }, [isClient, publicConfig.pollarPublishableKey]);
+
   const content =
-    isClient && publicConfig.pollarPublishableKey ? (
-      <PollarProvider client={{ apiKey: publicConfig.pollarPublishableKey }}>
+    isClient && pollarClientConfig ? (
+      <PollarProvider client={pollarClientConfig}>
         <PollarAuthBridge>{children}</PollarAuthBridge>
       </PollarProvider>
     ) : (
