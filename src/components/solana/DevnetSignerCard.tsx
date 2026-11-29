@@ -27,47 +27,42 @@ export function DevnetSignerCard() {
   return (
     <section
       aria-labelledby="devnet-signer-heading"
-      className="rounded-xl border border-base-300 bg-base-100 p-5 sm:p-6"
+      className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
+          <p className="eyebrow">Firmante · Solana Devnet</p>
           <h2
             id="devnet-signer-heading"
-            className="text-lg font-semibold text-base-content"
+            className="mt-1 font-display text-2xl font-semibold"
           >
-            Cuenta firmante en Solana Devnet
+            Cuenta firmante
           </h2>
-          <p className="mt-1 text-sm text-slate-700">
-            Necesaria para aprobar las operaciones del contrato en Devnet
-            mientras mantienes tu sesión de correo con Pollar.
+          <p className="mt-2 text-sm text-base-content/70">
+            Necesaria para aprobar las operaciones del contrato mientras
+            mantienes tu sesión de correo con Pollar.
           </p>
         </div>
 
         <span
-          className={`badge min-h-7 px-3 text-xs font-medium ${
-            connected ? "badge-success text-success-content" : "badge-ghost"
-          }`}
+          className={`badge badge-sm ${connected ? "badge-soft badge-success" : "badge-ghost"}`}
         >
           {connected ? "Conectada" : "Sin conectar"}
         </span>
       </div>
 
       {walletError && (
-        <div
-          role="alert"
-          className="mt-4 rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
-        >
-          {walletError}
+        <div role="alert" className="alert alert-soft alert-error mt-4">
+          <span>{walletError}</span>
         </div>
       )}
 
       {!connected ? (
         <div className="mt-5 space-y-3">
           {availableWallets.length === 0 ? (
-            <div className="rounded-lg border border-base-300 bg-base-200 p-4 text-sm text-slate-700">
-              No se detectó una extensión compatible (como Phantom o Solflare)
-              en este navegador. Instala una extensión Solana en modo Devnet y
-              recarga la página.
+            <div className="rounded-field border border-base-300 bg-base-200 p-4 text-sm text-base-content/70">
+              No se detectó una extensión compatible (Phantom o Solflare).
+              Instálala en modo Devnet y recarga la página.
             </div>
           ) : (
             <div className="flex flex-wrap gap-3">
@@ -77,7 +72,7 @@ export function DevnetSignerCard() {
                   type="button"
                   disabled={connecting}
                   onClick={() => void connectWallet(item.name)}
-                  className="btn btn-outline min-h-11 border-base-300 bg-base-100 px-4 text-sm font-medium text-base-content hover:bg-base-200"
+                  className="btn btn-outline min-h-11 border-base-300 px-4 text-sm"
                 >
                   {connecting ? "Conectando..." : `Conectar ${item.name}`}
                 </button>
@@ -87,29 +82,30 @@ export function DevnetSignerCard() {
         </div>
       ) : (
         <div className="mt-5 space-y-4">
-          <div className="grid gap-3 rounded-lg border border-base-300 bg-base-200 p-4 sm:grid-cols-2">
+          <div className="grid gap-4 rounded-field border border-base-300 bg-base-200 p-4 sm:grid-cols-2">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-600">
-                Proveedor ({walletName ?? "Estándar"})
-              </p>
+              <p className="eyebrow">Proveedor</p>
               {address && (
                 <a
                   href={getExplorerAddressUrl(address, solanaNetwork)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex min-h-11 items-center font-mono text-sm font-medium text-primary underline underline-offset-4"
+                  className="mt-1 inline-block font-mono text-sm font-semibold text-primary underline underline-offset-4"
                 >
-                  {shortenAddress(address, 6)}
+                  {walletName ?? "Solana"} · {shortenAddress(address, 6)}
+                  <span aria-hidden="true"> ↗</span>
+                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
               )}
             </div>
 
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-600">
-                Saldo disponible (SOL Devnet)
-              </p>
-              <div className="mt-1 flex min-h-11 items-center gap-3">
-                <span className="font-mono text-sm font-semibold text-base-content">
+              <p className="eyebrow">Saldo disponible (SOL Devnet)</p>
+              <div
+                className="mt-1 flex flex-wrap items-center gap-3"
+                aria-live="polite"
+              >
+                <span className="tabular font-mono text-sm font-semibold">
                   {loadingBalance
                     ? "Consultando..."
                     : solBalance !== null
@@ -120,7 +116,7 @@ export function DevnetSignerCard() {
                   type="button"
                   onClick={() => void refreshSolBalance()}
                   disabled={loadingBalance}
-                  className="btn btn-ghost btn-sm min-h-11 px-3 text-xs text-slate-700"
+                  className="btn btn-ghost btn-sm min-h-11 px-3 text-xs"
                 >
                   Actualizar
                 </button>
@@ -151,40 +147,39 @@ export function DevnetSignerCard() {
             <button
               type="button"
               onClick={() => void disconnectWallet()}
-              className="btn btn-outline min-h-11 border-base-300 px-4 text-sm text-base-content"
+              className="btn btn-outline min-h-11 border-base-300 px-4 text-sm"
             >
               Desconectar
             </button>
           </div>
 
           {signTestState.status === "error" && signTestState.error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
-            >
-              {signTestState.error}
+            <div role="alert" className="alert alert-soft alert-error">
+              <span>{signTestState.error}</span>
             </div>
           )}
 
           {signTestState.status === "success" && signTestState.signature && (
             <div
               role="status"
-              className="rounded-lg border border-success bg-green-50 p-4 text-sm text-base-content"
+              className="alert alert-soft alert-success alert-vertical items-start gap-1"
             >
-              <p className="font-semibold text-success">
+              <span className="font-semibold">
                 Firma y confirmación exitosas en Solana Devnet
-              </p>
-              <p className="mt-1 break-all font-mono text-xs text-slate-700">
+              </span>
+              <span className="tabular break-all font-mono text-xs text-base-content/70">
                 {signTestState.signature}
-              </p>
+              </span>
               {signTestState.explorerUrl && (
                 <a
                   href={signTestState.explorerUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+                  className="font-semibold text-primary underline underline-offset-4"
                 >
                   Ver transacción en Solana Explorer
+                  <span aria-hidden="true"> ↗</span>
+                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
               )}
             </div>
