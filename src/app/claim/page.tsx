@@ -1,23 +1,27 @@
-"use client";
-
+import type { Metadata } from "next";
 import { Navbar } from "@/components/ui/Navbar";
 import { BeneficiaryClaimList } from "@/components/claim/BeneficiaryClaimList";
 
+export const metadata: Metadata = {
+  title: "Cobro de beneficiario",
+};
+
 export default function ClaimPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-base-200">
+    <div className="flex flex-1 flex-col">
       <Navbar />
-      <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        <header className="rounded-xl border border-base-300 bg-base-100 p-5">
-          <span className="inline-block rounded bg-base-200 px-2.5 py-1 font-mono text-xs font-medium text-slate-700">
-            Solana Devnet · USDC
-          </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-base-content">
+      <main
+        id="main"
+        className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6 sm:py-12"
+      >
+        <header className="border-b border-base-300 pb-6">
+          <p className="eyebrow">Beneficiarios · Solana Devnet · USDC</p>
+          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight">
             Cobro de beneficiario
           </h1>
-          <p className="mt-1 text-sm text-slate-700">
-            Consulta el estado de las bóvedas asignadas a tu cuenta y retira tu
-            participación en USDC cuando el evento climático esté activado.
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-base-content/70">
+            Consulta las bóvedas asignadas a tu cuenta Solana y retira tu
+            participación cuando el evento climático esté activado.
           </p>
         </header>
 
