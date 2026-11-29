@@ -27,6 +27,11 @@ export interface WalletAdapterSignerSource {
   ) => Promise<T[]>;
 }
 
+export interface PollarSignerSource {
+  publicKey: PublicKey;
+  signTransaction: (transaction: string) => Promise<string>;
+}
+
 export interface SignedTxSubmissionResult {
   signature: string;
   slot: number | null;
@@ -86,6 +91,64 @@ export function createDevnetAnchorSigner(
   };
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized.padEnd(
+    Math.ceil(normalized.length / 4) * 4,
+    "=",
+  );
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+export function createPollarAnchorSigner(
+  source: PollarSignerSource,
+): DevnetAnchorSigner {
+  const signTransaction = async <T extends Transaction | VersionedTransaction>(
+    tx: T,
+  ): Promise<T> => {
+    if (!(tx instanceof Transaction)) {
+      throw new Error("Pollar solo firma transacciones legacy en esta versión.");
+    }
+
+    const unsigned = bytesToBase64(
+      tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
+    );
+    const signed = await source.signTransaction(unsigned);
+    const signedTx = Transaction.from(base64ToBytes(signed));
+    if (!signedTx.verifySignatures(true)) {
+      throw new Error("La transacción firmada por Pollar no es válida.");
+    }
+    return signedTx as T;
+  };
+
+  return {
+    publicKey: source.publicKey,
+    signTransaction,
+    signAllTransactions: async <T extends Transaction | VersionedTransaction>(
+      txs: T[],
+    ) => {
+      const signed: T[] = [];
+      for (const tx of txs) {
+        signed.push(await signTransaction(tx));
+      }
+      return signed;
+    },
+  };
+}
+
 /**
  * Construye una transacción mínima de verificación en Devnet (transferencia de 0 lamports a sí mismo)
  * para comprobar la firma de transacciones reales antes de invocar instrucciones Anchor.
@@ -122,9 +185,14 @@ export async function signSendAndConfirmTransaction(
   signer: DevnetAnchorSigner,
   transaction: Transaction,
 ): Promise<SignedTxSubmissionResult> {
-  const latest = await connection.getLatestBlockhash("confirmed");
-  if (!transaction.recentBlockhash) {
-    transaction.recentBlockhash = latest.blockhash;
+  let blockhash = transaction.recentBlockhash;
+  let lastValidBlockHeight = transaction.lastValidBlockHeight;
+  if (!blockhash || lastValidBlockHeight === undefined) {
+    const latest = await connection.getLatestBlockhash("confirmed");
+    blockhash = blockhash ?? latest.blockhash;
+    lastValidBlockHeight = lastValidBlockHeight ?? latest.lastValidBlockHeight;
+    transaction.recentBlockhash = blockhash;
+    transaction.lastValidBlockHeight = lastValidBlockHeight;
   }
   if (!transaction.feePayer) {
     transaction.feePayer = signer.publicKey;
@@ -140,8 +208,8 @@ export async function signSendAndConfirmTransaction(
   const confirmation = await connection.confirmTransaction(
     {
       signature,
-      blockhash: transaction.recentBlockhash,
-      lastValidBlockHeight: latest.lastValidBlockHeight,
+      blockhash,
+      lastValidBlockHeight,
     },
     "confirmed",
   );
