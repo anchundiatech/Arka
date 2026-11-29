@@ -1,22 +1,19 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useAsyncResource } from "@/hooks/useAsyncResource";
-import {
-  useBeneficiaryDirectory,
-  type BeneficiaryProfileDTO,
-} from "@/hooks/useBeneficiaryDirectory";
-import { useVaultDetail } from "@/hooks/useVaultDetail";
-import { getPublicConfig } from "@/lib/config/env";
+import { VaultStatusBadge } from "@/components/ui/StatusBadge";
+import { TxFeedbackBanner } from "@/components/ui/TxFeedbackBanner";
+import type { SolanaCluster } from "@/lib/config/constants";
 import {
   getExplorerAddressUrl,
   getExplorerTxUrl,
 } from "@/lib/config/constants";
 import { formatBaseUnitsToUsdc } from "@/lib/solana/amounts";
 import { shortenAddress } from "@/lib/solana/signer";
-import { VaultStatusBadge } from "@/components/ui/StatusBadge";
-import { TxFeedbackBanner } from "@/components/ui/TxFeedbackBanner";
+import { readVaultAlias } from "@/lib/solana/vault-aliases";
+import type { UseVaultResult } from "@/hooks/useVault";
+import type { BeneficiaryProfileDTO } from "@/hooks/useBeneficiaryDirectory";
 import { DepositForm } from "./DepositForm";
 import { BeneficiaryList } from "./BeneficiaryList";
 import { AddBeneficiaryForm } from "./AddBeneficiaryForm";
@@ -29,85 +26,103 @@ function formatUnixTimestamp(ts: number): string {
   });
 }
 
-export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
-  const {
-    loading,
-    error,
-    vault,
-    vaultTokenBalanceBaseUnits,
-    beneficiaries,
-    recentSignatures,
-    userUsdcBalanceBaseUnits,
-    hasUserUsdcAta,
-    isAuthority,
-    depositTx,
-    beneficiaryTx,
-    closeTx,
-    refresh,
-    submitDeposit,
-    submitAddBeneficiary,
-    submitCloseVault,
-  } = useVaultDetail(vaultAddress);
+export interface VaultDetailViewProps extends UseVaultResult {
+  solanaNetwork: SolanaCluster;
+  profilesByWallet: Map<string, BeneficiaryProfileDTO>;
+}
 
-  const { solanaNetwork } = getPublicConfig();
-  const { lookupWallets } = useBeneficiaryDirectory();
+export function VaultDetailView({
+  loading,
+  error,
+  vault,
+  vaultTokenBalanceBaseUnits,
+  beneficiaries,
+  recentSignatures,
+  userUsdcBalanceBaseUnits,
+  hasUserUsdcAta,
+  isAuthority,
+  depositTx,
+  beneficiaryTx,
+  closeTx,
+  refresh,
+  submitDeposit,
+  submitAddBeneficiary,
+  submitCloseVault,
+  solanaNetwork,
+  profilesByWallet,
+}: VaultDetailViewProps) {
+  const [confirmClose, setConfirmClose] = useState(false);
+  const alias = vault ? readVaultAlias(vault.address.toBase58()) : null;
 
-  const beneficiaryWallets = useMemo(
-    () => beneficiaries.map((b) => b.wallet.toBase58()),
-    [beneficiaries],
-  );
-
-  const fetchProfiles = useCallback(
-    () => lookupWallets(beneficiaryWallets),
-    [beneficiaryWallets, lookupWallets],
-  );
-
-  const { data: directoryProfiles } = useAsyncResource<
-    BeneficiaryProfileDTO[]
-  >([], beneficiaryWallets.length > 0, fetchProfiles, "");
-
-  const profilesByWallet = useMemo(
-    () =>
-      new Map(directoryProfiles.map((profile) => [profile.walletAddress, profile])),
-    [directoryProfiles],
-  );
+  const handleClose = async () => {
+    const ok = await submitCloseVault();
+    if (ok) {
+      setConfirmClose(false);
+    }
+  };
 
   if (loading) {
     return (
-      <div className="flex min-h-40 items-center justify-center rounded-xl border border-base-300 bg-base-100 p-6">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-40 items-center justify-center gap-3 rounded-box border border-base-300 bg-base-100 p-6"
+      >
         <span
           className="loading loading-spinner loading-md text-primary"
           aria-hidden="true"
         />
-        <span className="ml-3 text-sm text-slate-700">
+        <span className="text-sm text-base-content/70">
           Consultando bóveda en Solana Devnet...
         </span>
       </div>
     );
   }
 
+  if (closeTx.status === "success" && !vault) {
+    return (
+      <section className="alert alert-soft alert-success alert-vertical items-start gap-4 p-6">
+        <p className="font-display text-2xl font-semibold">
+          Bóveda cerrada
+        </p>
+        <p className="text-sm text-base-content/75">
+          {closeTx.successMessage ??
+            "La bóveda se cerró y el saldo fue reembolsado en Solana Devnet."}
+        </p>
+        {closeTx.signature && (
+          <p className="tabular break-all font-mono text-xs text-base-content/70">
+            Firma: {closeTx.signature}
+          </p>
+        )}
+        <Link
+          href="/org"
+          className="btn btn-outline min-h-11 border-primary px-5 text-sm font-semibold text-primary"
+        >
+          Volver al panel de organización
+        </Link>
+      </section>
+    );
+  }
+
   if (error || !vault) {
     return (
-      <div
-        role="alert"
-        className="rounded-xl border border-error bg-base-100 p-6 text-sm"
-      >
-        <p className="font-semibold text-error">
+      <div role="alert" className="alert alert-soft alert-error alert-vertical items-start gap-4 p-6">
+        <p className="font-semibold">
           {error ?? "No se encontró la bóveda solicitada."}
         </p>
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => void refresh()}
-            className="btn btn-outline min-h-11 border-base-300 text-base-content"
+            className="btn btn-outline min-h-11 border-base-300 px-4 text-sm"
           >
             Reintentar
           </button>
           <Link
-            href="/dashboard"
+            href="/org"
             className="btn btn-primary min-h-11 px-5 text-sm font-semibold"
           >
-            Volver al panel
+            Volver al panel de organización
           </Link>
         </div>
       </div>
@@ -122,13 +137,14 @@ export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-base-300 bg-base-100 p-5 sm:p-6">
+      <section className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-xs text-slate-600">
-              Bóveda #{vault.vaultId.toString()} · Región {vault.regionId}
+            <p className="eyebrow">
+              {alias ?? `Bóveda #${vault.vaultId.toString()}`} · Zona{" "}
+              {vault.regionId}
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-base-content">
+            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight">
               Detalle de bóveda
             </h1>
             <a
@@ -138,9 +154,11 @@ export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-flex min-h-11 items-center font-mono text-xs text-primary underline underline-offset-4"
+              className="mt-2 inline-block font-mono text-xs text-primary underline underline-offset-4"
             >
               PDA: {shortenAddress(vault.address.toBase58(), 8)}
+              <span aria-hidden="true"> ↗</span>
+              <span className="sr-only"> (se abre en una pestaña nueva)</span>
             </a>
           </div>
 
@@ -149,47 +167,44 @@ export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
             <button
               type="button"
               onClick={() => void refresh()}
-              className="btn btn-outline min-h-11 border-base-300 px-4 text-xs text-base-content"
+              className="btn btn-outline min-h-11 border-base-300 px-4 text-sm"
             >
               Actualizar
             </button>
           </div>
         </div>
 
-        <dl className="mt-5 grid gap-4 border-t border-base-300 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">
-              Saldo real on-chain
-            </dt>
-            <dd className="mt-1 font-mono text-xl font-bold text-base-content">
-              {formatBaseUnitsToUsdc(vaultTokenBalanceBaseUnits)} USDC
+        <dl className="mt-6 grid gap-px border border-base-300 bg-base-300 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="bg-base-100 p-4">
+            <dt className="eyebrow">Saldo real on-chain</dt>
+            <dd className="tabular mt-2 font-display text-2xl font-semibold">
+              {formatBaseUnitsToUsdc(vaultTokenBalanceBaseUnits)}
+              <span className="ml-1 font-mono text-xs">USDC</span>
             </dd>
           </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">
-              Total depositado histórico
-            </dt>
-            <dd className="mt-1 font-mono text-base font-semibold text-base-content">
-              {formatBaseUnitsToUsdc(vault.totalDeposited)} USDC
+          <div className="bg-base-100 p-4">
+            <dt className="eyebrow">Total depositado</dt>
+            <dd className="tabular mt-2 font-display text-2xl font-semibold">
+              {formatBaseUnitsToUsdc(vault.totalDeposited)}
+              <span className="ml-1 font-mono text-xs">USDC</span>
             </dd>
           </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">
-              Umbral y ventana
-            </dt>
-            <dd className="mt-1 text-base font-medium text-base-content">
-              {vault.thresholdMm} mm en {vault.windowDays} días
+          <div className="bg-base-100 p-4">
+            <dt className="eyebrow">Regla de activación</dt>
+            <dd className="tabular mt-2 font-display text-2xl font-semibold">
+              {vault.thresholdMm} mm
+              <span className="ml-1 text-sm font-normal text-base-content/65">
+                en {vault.windowDays} días
+              </span>
             </dd>
           </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-600">
-              Último reporte climático
-            </dt>
-            <dd className="mt-1 text-sm text-base-content">
+          <div className="bg-base-100 p-4">
+            <dt className="eyebrow">Lectura actual</dt>
+            <dd className="tabular mt-2 text-sm font-semibold">
               {vault.lastReadingAt > 0 ? (
                 <>
-                  <strong>{vault.lastReadingMm} mm</strong>
-                  <span className="block text-xs text-slate-600">
+                  {vault.lastReadingMm} mm
+                  <span className="block text-xs font-normal text-base-content/65">
                     {formatUnixTimestamp(vault.lastReadingAt)}
                   </span>
                 </>
@@ -201,20 +216,17 @@ export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
         </dl>
 
         {vault.status === "triggered" && (
-          <div
-            role="status"
-            className="mt-4 rounded-lg border border-warning bg-amber-50 p-4 text-sm text-base-content"
-          >
-            <p className="font-semibold text-warning">
+          <div role="status" className="alert alert-soft alert-warning mt-4 alert-vertical items-start gap-2">
+            <span className="font-semibold">
               Evento climático activado ({formatUnixTimestamp(vault.triggeredAt)})
-            </p>
-            <p className="mt-1 text-slate-700">
-              Los beneficiarios registrados ya pueden ingresar a{" "}
-              <Link href="/claim" className="font-semibold text-primary underline">
+            </span>
+            <span className="text-sm text-base-content/75">
+              Los beneficiarios registrados pueden ingresar a{" "}
+              <Link href="/beneficiario" className="font-semibold text-primary underline underline-offset-4">
                 Cobrar fondos
               </Link>{" "}
               para retirar su participación en USDC.
-            </p>
+            </span>
           </div>
         )}
       </section>
@@ -237,16 +249,18 @@ export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
             onAddBeneficiary={submitAddBeneficiary}
           />
         ) : (
-          <section className="rounded-xl border border-base-300 bg-base-100 p-5 text-sm">
-            <h2 className="text-lg font-semibold text-base-content">
+          <section className="rounded-box border border-base-300 bg-base-100 p-5 text-sm">
+            <p className="eyebrow">Permisos</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold">
               Registro de beneficiarios
             </h2>
-            <p className="mt-2 text-slate-700">
+            <p className="mt-2 text-base-content/70">
               Solo la cuenta creadora (
               <code className="font-mono text-xs">
                 {shortenAddress(vault.authority.toBase58(), 6)}
               </code>
-              ) puede registrar nuevos beneficiarios o cerrar la bóveda.
+              ) puede registrar beneficiarios o cerrar la bóveda. Cualquier
+              persona puede aportar USDC mientras esté activa.
             </p>
           </section>
         )}
@@ -260,56 +274,91 @@ export function VaultDetailView({ vaultAddress }: { vaultAddress: string }) {
       />
 
       {(canAddOrClose || allClaimedOnTriggered) && (
-        <section className="space-y-3 rounded-xl border border-base-300 bg-base-100 p-5">
-          <h2 className="text-lg font-semibold text-base-content">
-            Cerrar y recuperar saldo
-          </h2>
-          <p className="text-sm text-slate-700">
-            {vault.status === "active"
-              ? "Mientras la bóveda siga Activa, puedes cerrarla y recuperar el saldo USDC restante."
-              : "Todos los beneficiarios ya cobraron; puedes cerrar la cuenta de la bóveda."}
-          </p>
+        <section className="space-y-4 rounded-box border border-base-300 bg-base-100 p-5 sm:p-6">
+          <div>
+            <p className="eyebrow">Operación irreversible</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold">
+              Cerrar y recuperar saldo
+            </h2>
+            <p className="mt-2 text-sm text-base-content/70">
+              {vault.status === "active"
+                ? "Puedes cerrar la bóveda y recuperar el saldo USDC restante mientras siga activa."
+                : "Todos los beneficiarios ya cobraron; puedes cerrar la cuenta de la bóveda."}
+            </p>
+          </div>
+
           <TxFeedbackBanner
             state={closeTx}
             loadingText="Cerrando bóveda en Solana Devnet..."
           />
-          <button
-            type="button"
-            disabled={closeTx.status === "loading"}
-            onClick={() => void submitCloseVault()}
-            className="btn btn-outline min-h-11 border-error px-5 text-sm font-semibold text-error hover:bg-red-50"
-          >
-            {closeTx.status === "loading"
-              ? "Cerrando bóveda..."
-              : "Cerrar bóveda"}
-          </button>
+
+          {confirmClose ? (
+            <div role="alert" className="alert alert-soft alert-error alert-vertical items-start gap-3">
+              <span className="font-semibold">
+                ¿Cerrar la bóveda #{vault.vaultId.toString()}? Esta acción no se
+                puede deshacer.
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={closeTx.status === "loading"}
+                  onClick={() => void handleClose()}
+                  className="btn btn-error min-h-11 px-5 text-sm font-semibold"
+                >
+                  {closeTx.status === "loading"
+                    ? "Cerrando bóveda..."
+                    : "Sí, cerrar bóveda"}
+                </button>
+                <button
+                  type="button"
+                  disabled={closeTx.status === "loading"}
+                  onClick={() => setConfirmClose(false)}
+                  className="btn btn-outline min-h-11 border-base-300 px-4 text-sm"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={closeTx.status === "loading"}
+              onClick={() => setConfirmClose(true)}
+              className="btn btn-outline min-h-11 border-error px-5 text-sm font-semibold text-error"
+            >
+              Cerrar bóveda
+            </button>
+          )}
         </section>
       )}
 
-      <section className="rounded-xl border border-base-300 bg-base-100 p-5">
-        <h2 className="text-lg font-semibold text-base-content">
-          Actividad reciente en Solana Devnet
+      <section className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6">
+        <p className="eyebrow">Devnet</p>
+        <h2 className="mt-1 font-display text-2xl font-semibold">
+          Actividad reciente
         </h2>
         {recentSignatures.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-700">
+          <p className="mt-2 text-sm text-base-content/70">
             Sin transacciones registradas aún.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-base-300 border-t border-base-300 text-sm">
+          <ul className="mt-4 divide-y divide-base-300 border-t border-base-300 text-sm">
             {recentSignatures.map((item) => (
               <li
                 key={item.signature}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
                 <a
                   href={getExplorerTxUrl(item.signature, solanaNetwork)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center font-mono text-xs text-primary underline underline-offset-4"
+                  className="inline-block font-mono text-xs text-primary underline underline-offset-4"
                 >
                   {shortenAddress(item.signature, 10)}
+                  <span aria-hidden="true"> ↗</span>
+                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
-                <span className="text-xs text-slate-600">
+                <span className="tabular text-xs text-base-content/70">
                   {item.failed ? "Fallida · " : "Confirmada · "}
                   {item.blockTime
                     ? formatUnixTimestamp(item.blockTime)
