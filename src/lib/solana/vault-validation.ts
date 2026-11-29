@@ -7,6 +7,7 @@ import {
 } from "./amounts";
 
 export interface VaultCreationInput {
+  alias?: string;
   vaultId: string;
   regionId: string;
   thresholdMm: string;
