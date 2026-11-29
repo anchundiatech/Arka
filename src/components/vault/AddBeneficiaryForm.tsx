@@ -48,6 +48,7 @@ export function AddBeneficiaryForm({
   const remainingBps = Math.max(0, MAX_TOTAL_SHARES_BPS - currentTotalBps);
   const isFull = remainingBps === 0;
   const isBusy = txState.status === "loading" || resolvingEmail;
+  const describedBy = `beneficiary-quota${localError ? " beneficiary-error" : ""}`;
 
   const handleLookupEmail = async (): Promise<BeneficiaryProfileDTO | null> => {
     const emailValidation = validateEmail(emailInput);
@@ -119,26 +120,37 @@ export function AddBeneficiaryForm({
     <form
       onSubmit={(event) => void handleSubmit(event)}
       noValidate
-      className="space-y-4 rounded-xl border border-base-300 bg-base-100 p-5"
+      className="space-y-5 rounded-box border border-base-300 bg-base-100 p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-base-content">
-          Registrar beneficiario
-        </h2>
-        <span className="text-xs font-medium text-slate-700">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="eyebrow">Beneficiarios</p>
+          <h2 className="mt-1 font-display text-2xl font-semibold">
+            Registrar beneficiario
+          </h2>
+        </div>
+        <span
+          id="beneficiary-quota"
+          className="font-mono text-xs text-base-content/70"
+        >
           Cupo restante: {formatBpsAsPercent(remainingBps)}
         </span>
       </div>
 
       {isFull ? (
-        <p className="rounded-lg border border-base-300 bg-base-200 p-3 text-sm text-slate-700">
-          Ya se asignó el 100 % de participación entre los beneficiarios.
-        </p>
+        <div className="alert alert-soft alert-info">
+          <span>Ya se asignó el 100 % de participación entre los beneficiarios.</span>
+        </div>
       ) : (
         <>
-          <div className="flex gap-2" role="group" aria-label="Método de registro">
+          <div
+            role="group"
+            aria-label="Método de registro"
+            className="flex gap-2"
+          >
             <button
               type="button"
+              aria-pressed={mode === "email"}
               onClick={() => {
                 setMode("email");
                 setLocalError(null);
@@ -146,13 +158,14 @@ export function AddBeneficiaryForm({
               className={`btn btn-sm min-h-11 flex-1 text-xs font-semibold ${
                 mode === "email"
                   ? "btn-primary"
-                  : "btn-outline border-base-300 text-base-content"
+                  : "btn-outline border-base-300"
               }`}
             >
               Por correo electrónico
             </button>
             <button
               type="button"
+              aria-pressed={mode === "wallet"}
               onClick={() => {
                 setMode("wallet");
                 setLocalError(null);
@@ -160,7 +173,7 @@ export function AddBeneficiaryForm({
               className={`btn btn-sm min-h-11 flex-1 text-xs font-semibold ${
                 mode === "wallet"
                   ? "btn-primary"
-                  : "btn-outline border-base-300 text-base-content"
+                  : "btn-outline border-base-300"
               }`}
             >
               Por dirección Solana
@@ -172,7 +185,7 @@ export function AddBeneficiaryForm({
               <div className="form-control w-full">
                 <label
                   htmlFor="beneficiary-email-input"
-                  className="label pb-1.5 text-sm font-medium text-base-content"
+                  className="label pb-1.5 text-sm font-medium"
                 >
                   Correo electrónico del beneficiario
                 </label>
@@ -183,44 +196,48 @@ export function AddBeneficiaryForm({
                     autoComplete="email"
                     disabled={disabled || isBusy}
                     value={emailInput}
+                    aria-invalid={localError !== null}
+                    aria-describedby={describedBy}
                     onChange={(event) => {
                       setEmailInput(event.target.value);
                       setResolvedProfile(null);
                       if (localError) setLocalError(null);
                     }}
                     placeholder="beneficiario@ejemplo.com"
-                    className="input input-bordered min-h-11 flex-1 border-base-300 bg-base-100 text-sm text-base-content"
+                    className="input input-bordered min-h-11 flex-1 text-sm"
                   />
                   <button
                     type="button"
                     disabled={disabled || isBusy}
                     onClick={() => void handleLookupEmail()}
-                    className="btn btn-outline min-h-11 border-base-300 px-3 text-xs font-medium text-base-content"
+                    className="btn btn-outline min-h-11 border-base-300 px-3 text-xs font-medium"
                   >
                     {resolvingEmail ? "Buscando..." : "Buscar"}
                   </button>
                 </div>
               </div>
 
-              {resolvedProfile && (
-                <div className="rounded-lg border border-success bg-green-50 p-3 text-xs text-base-content">
-                  <p className="font-semibold text-success">
-                    Cuenta encontrada en directorio
-                    {resolvedProfile.fullName
-                      ? `: ${resolvedProfile.fullName}`
-                      : ""}
-                  </p>
-                  <p className="mt-0.5 font-mono text-slate-700">
-                    Solana: {shortenAddress(resolvedProfile.walletAddress, 6)}
-                  </p>
-                </div>
-              )}
+              <div aria-live="polite">
+                {resolvedProfile && (
+                  <div className="alert alert-soft alert-success alert-vertical items-start gap-0.5 text-xs">
+                    <span className="font-semibold">
+                      Cuenta encontrada en el directorio
+                      {resolvedProfile.fullName
+                        ? `: ${resolvedProfile.fullName}`
+                        : ""}
+                    </span>
+                    <span className="font-mono text-base-content/70">
+                      Solana: {shortenAddress(resolvedProfile.walletAddress, 6)}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div className="form-control w-full">
               <label
                 htmlFor="beneficiary-wallet-input"
-                className="label pb-1.5 text-sm font-medium text-base-content"
+                className="label pb-1.5 text-sm font-medium"
               >
                 Dirección Solana del beneficiario
               </label>
@@ -229,12 +246,14 @@ export function AddBeneficiaryForm({
                 type="text"
                 disabled={disabled || isBusy}
                 value={walletInput}
+                aria-invalid={localError !== null}
+                aria-describedby={describedBy}
                 onChange={(event) => {
                   setWalletInput(event.target.value);
                   if (localError) setLocalError(null);
                 }}
                 placeholder="Ej. 4mSqyfgNURaQS2v9FkuntZNYFp4fRgoo2fwK24hsMBXv"
-                className="input input-bordered min-h-11 w-full border-base-300 bg-base-100 font-mono text-xs sm:text-sm text-base-content"
+                className="input input-bordered min-h-11 w-full font-mono text-sm"
               />
             </div>
           )}
@@ -242,7 +261,7 @@ export function AddBeneficiaryForm({
           <div className="form-control w-full">
             <label
               htmlFor="beneficiary-percent-input"
-              className="label pb-1.5 text-sm font-medium text-base-content"
+              className="label pb-1.5 text-sm font-medium"
             >
               Porcentaje de asignación (1 % – 100 %)
             </label>
@@ -252,21 +271,20 @@ export function AddBeneficiaryForm({
               inputMode="decimal"
               disabled={disabled || isBusy}
               value={percentInput}
+              aria-invalid={localError !== null}
+              aria-describedby={describedBy}
               onChange={(event) => {
                 setPercentInput(event.target.value);
                 if (localError) setLocalError(null);
               }}
               placeholder="Ej. 40 o 25.5"
-              className="input input-bordered min-h-11 w-full border-base-300 bg-base-100 text-sm text-base-content"
+              className="input input-bordered min-h-11 w-full text-sm"
             />
           </div>
 
           {localError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
-            >
-              {localError}
+            <div id="beneficiary-error" role="alert" className="alert alert-soft alert-error">
+              <span>{localError}</span>
             </div>
           )}
 
