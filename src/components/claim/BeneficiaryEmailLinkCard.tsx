@@ -38,10 +38,11 @@ export function BeneficiaryEmailLinkCard({
     );
 
   const activeProfile = savedProfile ?? existingProfile;
+  const emailValue = emailInput || authEmail || "";
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const targetEmail = (emailInput.trim() || authEmail || "").trim();
+    const targetEmail = emailValue.trim();
     const emailValidation = validateEmail(targetEmail);
     if (!emailValidation.valid) {
       setSaveError(emailValidation.error);
@@ -72,38 +73,41 @@ export function BeneficiaryEmailLinkCard({
   return (
     <section
       aria-labelledby="link-email-heading"
-      className="rounded-xl border border-base-300 bg-base-100 p-5"
+      className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >
+      <p className="eyebrow">Directorio de beneficiarios</p>
       <h2
         id="link-email-heading"
-        className="text-base font-semibold text-base-content"
+        className="mt-1 font-display text-2xl font-semibold"
       >
-        Vincular correo para recibir asignaciones
+        Vincular tu correo
       </h2>
-      <p className="mt-1 text-sm text-slate-700">
-        Asocia tu correo electrónico a esta cuenta Solana para que el dueño de la
-        organización pueda registrarte usando solo tu correo.
+      <p className="mt-2 text-sm text-base-content/70">
+        Asocia tu correo a esta cuenta Solana para que el organizador pueda
+        registrarte usando solo tu correo.
       </p>
 
-      {activeProfile && (
-        <div className="mt-3 rounded-lg border border-success bg-green-50 p-3 text-xs text-base-content">
-          <p className="font-semibold text-success">
-            Correo vinculado: {activeProfile.email}
-            {activeProfile.fullName ? ` (${activeProfile.fullName})` : ""}
-          </p>
-        </div>
-      )}
+      <div aria-live="polite">
+        {activeProfile && (
+          <div className="alert alert-soft alert-success mt-4 alert-vertical items-start gap-0.5 text-sm">
+            <span className="font-semibold">
+              Correo vinculado: {activeProfile.email}
+              {activeProfile.fullName ? ` (${activeProfile.fullName})` : ""}
+            </span>
+          </div>
+        )}
+      </div>
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
         noValidate
-        className="mt-4 space-y-3"
+        className="mt-5 space-y-4"
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="form-control w-full">
             <label
               htmlFor="claim-link-email"
-              className="label pb-1 text-xs font-medium text-base-content"
+              className="label pb-1 text-sm font-medium"
             >
               Tu correo electrónico
             </label>
@@ -112,20 +116,22 @@ export function BeneficiaryEmailLinkCard({
               type="email"
               autoComplete="email"
               disabled={saving}
-              value={emailInput || authEmail || ""}
+              value={emailValue}
+              aria-invalid={saveError !== null}
+              aria-describedby={saveError ? "link-email-error" : undefined}
               onChange={(event) => {
                 setEmailInput(event.target.value);
                 if (saveError) setSaveError(null);
               }}
               placeholder="beneficiario@ejemplo.com"
-              className="input input-bordered min-h-11 w-full border-base-300 bg-base-100 text-sm text-base-content"
+              className="input input-bordered min-h-11 w-full text-sm"
             />
           </div>
 
           <div className="form-control w-full">
             <label
               htmlFor="claim-link-name"
-              className="label pb-1 text-xs font-medium text-base-content"
+              className="label pb-1 text-sm font-medium"
             >
               Nombre (opcional)
             </label>
@@ -136,24 +142,25 @@ export function BeneficiaryEmailLinkCard({
               value={nameInput}
               onChange={(event) => setNameInput(event.target.value)}
               placeholder="Ej. María López"
-              className="input input-bordered min-h-11 w-full border-base-300 bg-base-100 text-sm text-base-content"
+              className="input input-bordered min-h-11 w-full text-sm"
             />
           </div>
         </div>
 
         {saveError && (
           <div
+            id="link-email-error"
             role="alert"
-            className="rounded-lg border border-error bg-red-50 p-3 text-sm text-error"
+            className="alert alert-soft alert-error"
           >
-            {saveError}
+            <span>{saveError}</span>
           </div>
         )}
 
         <button
           type="submit"
           disabled={saving}
-          className="btn btn-outline min-h-11 w-full border-primary px-5 text-sm font-semibold text-primary hover:bg-base-200 sm:w-auto"
+          className="btn btn-outline min-h-11 border-primary px-5 text-sm font-semibold text-primary sm:w-auto"
         >
           {saving
             ? "Guardando vínculo..."
