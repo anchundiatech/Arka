@@ -33,6 +33,95 @@ import {
   deriveVaultTokenPda,
 } from "./pda";
 
+export interface RegisterOrganizationParams {
+  programId: PublicKey;
+  admin: PublicKey;
+  org: PublicKey;
+}
+
+export function buildRegisterOrganizationInstruction(
+  params: RegisterOrganizationParams,
+): {
+  instruction: TransactionInstruction;
+  organizationPda: PublicKey;
+} {
+  const coder = getArkaCoder(params.programId);
+  const [configPda] = deriveGlobalConfigPda(params.programId);
+  const [organizationPda] = deriveOrganizationPda(params.programId, params.org);
+
+  const data = coder.instruction.encode("registerOrganization", {
+    org: params.org,
+  });
+
+  const instruction = new TransactionInstruction({
+    programId: params.programId,
+    keys: [
+      { pubkey: params.admin, isSigner: true, isWritable: true },
+      { pubkey: configPda, isSigner: false, isWritable: false },
+      { pubkey: organizationPda, isSigner: false, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+
+  return { instruction, organizationPda };
+}
+
+/**
+ * Construye la transacción para autorizar una organización a crear bóvedas.
+ * Solo la firma de la cuenta `admin` de GlobalConfig puede confirmarse en Devnet.
+ */
+export function createRegisterOrganizationTransaction(
+  params: RegisterOrganizationParams,
+): { transaction: Transaction; organizationPda: PublicKey } {
+  const { instruction, organizationPda } =
+    buildRegisterOrganizationInstruction(params);
+  return { transaction: new Transaction().add(instruction), organizationPda };
+}
+
+export interface RevokeOrganizationParams {
+  programId: PublicKey;
+  admin: PublicKey;
+  org: PublicKey;
+}
+
+export function buildRevokeOrganizationInstruction(
+  params: RevokeOrganizationParams,
+): {
+  instruction: TransactionInstruction;
+  organizationPda: PublicKey;
+} {
+  const coder = getArkaCoder(params.programId);
+  const [configPda] = deriveGlobalConfigPda(params.programId);
+  const [organizationPda] = deriveOrganizationPda(params.programId, params.org);
+
+  const data = coder.instruction.encode("revokeOrganization", {});
+
+  const instruction = new TransactionInstruction({
+    programId: params.programId,
+    keys: [
+      { pubkey: params.admin, isSigner: true, isWritable: false },
+      { pubkey: configPda, isSigner: false, isWritable: false },
+      { pubkey: organizationPda, isSigner: false, isWritable: true },
+    ],
+    data,
+  });
+
+  return { instruction, organizationPda };
+}
+
+/**
+ * Construye la transacción para revocar la autorización de una organización.
+ * Solo la firma de la cuenta `admin` de GlobalConfig puede confirmarse en Devnet.
+ */
+export function createRevokeOrganizationTransaction(
+  params: RevokeOrganizationParams,
+): { transaction: Transaction; organizationPda: PublicKey } {
+  const { instruction, organizationPda } =
+    buildRevokeOrganizationInstruction(params);
+  return { transaction: new Transaction().add(instruction), organizationPda };
+}
+
 interface RawDecodedVault {
   authority: PublicKey;
   mint: PublicKey;
@@ -400,7 +489,7 @@ export async function createDepositTransaction(
   );
   if (!tokenAccountInfo) {
     throw new Error(
-      "Tu wallet no tiene una cuenta token USDC inicializada para este mint en Devnet.",
+      "Tu cuenta todavía no tiene saldo para aportar.",
     );
   }
 
@@ -525,6 +614,27 @@ export async function createCloseVaultTransaction(
   return transaction;
 }
 
+/**
+ * Decodifica una cuenta esperando un tipo específico, pero trata un
+ * discriminador equivocado como "no es una cuenta de este tipo" (null) en
+ * vez de dejar escapar el error interno de Anchor ("Invalid account
+ * discriminator"). Pasa esto a cualquier dirección que no sea realmente la
+ * cuenta esperada -una PDA sin inicializar con datos de otra cuenta, una
+ * dirección cualquiera pegada por error en un formulario- y antes se veía
+ * como un error críptico en la UI en vez de simplemente "no encontrado".
+ */
+function decodeAccountOrNull<T>(
+  coder: BorshCoder,
+  accountName: "Vault" | "Beneficiary" | "Organization" | "GlobalConfig",
+  data: Buffer,
+): T | null {
+  try {
+    return coder.accounts.decode<T>(accountName, data);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchGlobalConfig(
   connection: Connection,
   programId: PublicKey,
@@ -535,11 +645,12 @@ export async function fetchGlobalConfig(
     return null;
   }
   const coder = getArkaCoder(programId);
-  const decoded = coder.accounts.decode<RawDecodedGlobalConfig>(
+  const decoded = decodeAccountOrNull<RawDecodedGlobalConfig>(
+    coder,
     "GlobalConfig",
     info.data,
   );
-  return mapGlobalConfigAccount(configPda, decoded);
+  return decoded ? mapGlobalConfigAccount(configPda, decoded) : null;
 }
 
 export async function fetchOrganization(
@@ -553,11 +664,12 @@ export async function fetchOrganization(
     return null;
   }
   const coder = getArkaCoder(programId);
-  const decoded = coder.accounts.decode<RawDecodedOrganization>(
+  const decoded = decodeAccountOrNull<RawDecodedOrganization>(
+    coder,
     "Organization",
     info.data,
   );
-  return mapOrganizationAccount(organizationPda, decoded);
+  return decoded ? mapOrganizationAccount(organizationPda, decoded) : null;
 }
 
 export async function fetchVaultByAddress(
@@ -570,8 +682,12 @@ export async function fetchVaultByAddress(
     return null;
   }
   const coder = getArkaCoder(programId);
-  const decoded = coder.accounts.decode<RawDecodedVault>("Vault", info.data);
-  return mapVaultAccount(vaultAddress, decoded);
+  const decoded = decodeAccountOrNull<RawDecodedVault>(
+    coder,
+    "Vault",
+    info.data,
+  );
+  return decoded ? mapVaultAccount(vaultAddress, decoded) : null;
 }
 
 export async function fetchVaultsByAuthority(

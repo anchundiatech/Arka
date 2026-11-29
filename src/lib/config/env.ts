@@ -10,6 +10,7 @@ export interface RawPublicEnv {
   NEXT_PUBLIC_SOLANA_RPC_URL?: string;
   NEXT_PUBLIC_PROGRAM_ID?: string;
   NEXT_PUBLIC_USDC_MINT?: string;
+  NEXT_PUBLIC_AUTO_PAYOUT?: string;
 }
 
 export interface ArkaPublicConfig {
@@ -18,6 +19,15 @@ export interface ArkaPublicConfig {
   solanaRpcUrl: string;
   programId: string | null;
   usdcMint: string | null;
+  /**
+   * El contrato desplegado hoy exige la firma del beneficiario en `claim`,
+   * así que una wallet embebida de Pollar no puede cobrar todavía (ver
+   * docs/contrato-cobro-automatico.md). Mientras eso no exista, vincular
+   * automáticamente el correo de un beneficiario a su wallet embebida deja
+   * fondos reales esperando un contrato que aún no se desplegó. Por eso
+   * ese vínculo automático solo se activa con esta bandera en true.
+   */
+  autoPayoutEnabled: boolean;
 }
 
 const VALID_CLUSTERS: readonly SolanaCluster[] = [
@@ -70,6 +80,7 @@ export function parsePublicConfig(raw: RawPublicEnv): ArkaPublicConfig {
     solanaRpcUrl: parseRpcUrl(raw.NEXT_PUBLIC_SOLANA_RPC_URL),
     programId: normalizeOptional(raw.NEXT_PUBLIC_PROGRAM_ID),
     usdcMint: normalizeOptional(raw.NEXT_PUBLIC_USDC_MINT),
+    autoPayoutEnabled: raw.NEXT_PUBLIC_AUTO_PAYOUT?.trim().toLowerCase() === "true",
   };
 }
 
@@ -84,5 +95,6 @@ export function getPublicConfig(): ArkaPublicConfig {
     NEXT_PUBLIC_SOLANA_RPC_URL: process.env.NEXT_PUBLIC_SOLANA_RPC_URL,
     NEXT_PUBLIC_PROGRAM_ID: process.env.NEXT_PUBLIC_PROGRAM_ID,
     NEXT_PUBLIC_USDC_MINT: process.env.NEXT_PUBLIC_USDC_MINT,
+    NEXT_PUBLIC_AUTO_PAYOUT: process.env.NEXT_PUBLIC_AUTO_PAYOUT,
   });
 }

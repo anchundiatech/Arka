@@ -12,6 +12,7 @@ import {
   fetchBeneficiariesByWallet,
   fetchTokenAccountBaseUnits,
   fetchVaultByAddress,
+  fetchWalletUsdcBaseUnits,
 } from "@/lib/solana/program";
 import type {
   ArkaBeneficiaryAccount,
@@ -19,9 +20,19 @@ import type {
 } from "@/lib/solana/idl";
 import { calculateShareAmountBaseUnits } from "@/lib/solana/amounts";
 import { getClaimWindow, type ClaimWindowInfo } from "@/lib/solana/vault-window";
+import { useArkaAuth } from "./useArkaAuth";
 import { useArkaSigner } from "./useArkaSigner";
 import { useAsyncResource } from "./useAsyncResource";
 import { useTxAction, type TxActionState } from "./useTxAction";
+
+/**
+ * "pendiente": la bóveda todavía no se activó por la condición climática.
+ * "en_camino": se activó pero el beneficiario aún no cobró (con el contrato
+ * actual, si solo tiene wallet embebida, no puede cobrar y queda así hasta
+ * que exista el cobro automático de docs/contrato-cobro-automatico.md).
+ * "recibido": el beneficiario ya cobró (`beneficiary.claimed`).
+ */
+export type PayoutStatus = "pendiente" | "en_camino" | "recibido";
 
 export interface BeneficiaryClaimItem {
   beneficiary: ArkaBeneficiaryAccount;
@@ -29,13 +40,25 @@ export interface BeneficiaryClaimItem {
   vaultTokenBalanceBaseUnits: bigint;
   estimatedShareBaseUnits: bigint;
   claimWindow: ClaimWindowInfo;
+  payoutStatus: PayoutStatus;
   canClaim: boolean;
 }
 
 export interface UseClaimResult {
   configured: boolean;
+  /** Hay una dirección (firmante o wallet embebida) con la que consultar apoyos. */
   connected: boolean;
+  /** Puede realmente firmar y ejecutar un cobro (requiere wallet externa). */
+  canSign: boolean;
+  /**
+   * true cuando la única dirección disponible es la wallet embebida de
+   * Pollar: los apoyos se listan en solo lectura porque el contrato actual
+   * no puede ejecutar `claim` sin la firma del beneficiario.
+   */
+  usingEmbeddedWallet: boolean;
   walletAddress: string | null;
+  /** Saldo USDC de la wallet embebida ("Tu dinero"), o null si no aplica/no se sabe. */
+  embeddedWalletBalanceBaseUnits: bigint | null;
   loading: boolean;
   error: string | null;
   items: BeneficiaryClaimItem[];
@@ -56,16 +79,19 @@ const EMPTY_CLAIMS: ClaimSnapshot[] = [];
 
 export function useClaim(): UseClaimResult {
   const { connection } = useConnection();
-  const { signer, address } = useArkaSigner();
+  const { signer, address: signerAddress } = useArkaSigner();
+  const { pollarEmbeddedAddress } = useArkaAuth();
   const publicConfig = useMemo(() => getPublicConfig(), []);
-  const [nowSeconds, setNowSeconds] = useState(() =>
-    Math.floor(Date.now() / 1000),
-  );
+  const [nowSeconds, setNowSeconds] = useState(0);
+
+  const canSign = Boolean(signer);
+  const readAddress = signerAddress ?? pollarEmbeddedAddress ?? null;
+  const usingEmbeddedWallet = !canSign && Boolean(pollarEmbeddedAddress);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNowSeconds(Math.floor(Date.now() / 1000));
-    }, 1000);
+    const sync = () => setNowSeconds(Math.floor(Date.now() / 1000));
+    sync();
+    const timer = window.setInterval(sync, 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -82,15 +108,20 @@ export function useClaim(): UseClaimResult {
     string | null
   >(null);
 
+  const readPubkey = useMemo(
+    () => (readAddress ? parseSolanaPublicKey(readAddress) : null),
+    [readAddress],
+  );
+
   const fetcher = useCallback(async (): Promise<ClaimSnapshot[]> => {
-    if (!programPubkey || !signer) {
+    if (!programPubkey || !readPubkey) {
       return EMPTY_CLAIMS;
     }
 
     const beneficiaryAccounts = await fetchBeneficiariesByWallet(
       connection,
       programPubkey,
-      signer.publicKey,
+      readPubkey,
     );
 
     const resolved = await Promise.all(
@@ -127,24 +158,70 @@ export function useClaim(): UseClaimResult {
     return resolved.filter(
       (entry): entry is ClaimSnapshot => entry !== null,
     );
-  }, [connection, programPubkey, signer]);
+  }, [connection, programPubkey, readPubkey]);
 
   const { data, loading, error, refresh } = useAsyncResource(
     EMPTY_CLAIMS,
-    Boolean(programPubkey && signer),
+    Boolean(programPubkey && readPubkey),
     fetcher,
-    "No se pudieron consultar tus cobros pendientes en Devnet.",
+    "No pudimos cargar tus apoyos. Inténtalo de nuevo.",
+  );
+
+  const usdcMintPubkey = useMemo(
+    () => (publicConfig.usdcMint ? parseSolanaPublicKey(publicConfig.usdcMint) : null),
+    [publicConfig.usdcMint],
+  );
+
+  const embeddedPubkey = useMemo(
+    () =>
+      pollarEmbeddedAddress ? parseSolanaPublicKey(pollarEmbeddedAddress) : null,
+    [pollarEmbeddedAddress],
+  );
+
+  const fetchEmbeddedBalance = useCallback(async (): Promise<bigint | null> => {
+    if (!embeddedPubkey || !usdcMintPubkey) {
+      return null;
+    }
+    const result = await fetchWalletUsdcBaseUnits(
+      connection,
+      embeddedPubkey,
+      usdcMintPubkey,
+    );
+    return result.balanceBaseUnits;
+  }, [connection, embeddedPubkey, usdcMintPubkey]);
+
+  const { data: embeddedWalletBalanceBaseUnits } = useAsyncResource<bigint | null>(
+    null,
+    Boolean(embeddedPubkey && usdcMintPubkey),
+    fetchEmbeddedBalance,
+    "No se pudo consultar el saldo de tu cuenta.",
   );
 
   const items = useMemo<BeneficiaryClaimItem[]>(
     () =>
       data
         .map((item) => {
-          const claimWindow = getClaimWindow(item.vault, nowSeconds);
+          const claimWindow =
+            nowSeconds === 0
+              ? {
+                  status: "pending" as const,
+                  opensAt: null,
+                  closesAt: null,
+                  remainingSeconds: 0,
+                  label: "Revisando el plazo de cobro...",
+                }
+              : getClaimWindow(item.vault, nowSeconds);
+          const payoutStatus: PayoutStatus = item.beneficiary.claimed
+            ? "recibido"
+            : item.vault.status === "triggered"
+              ? "en_camino"
+              : "pendiente";
           return {
             ...item,
             claimWindow,
+            payoutStatus,
             canClaim:
+              canSign &&
               !item.beneficiary.claimed &&
               claimWindow.status === "open" &&
               item.estimatedShareBaseUnits > BigInt(0) &&
@@ -152,7 +229,7 @@ export function useClaim(): UseClaimResult {
           };
         })
         .sort((a, b) => Number(b.canClaim) - Number(a.canClaim)),
-    [data, nowSeconds],
+    [canSign, data, nowSeconds],
   );
 
   const executeClaim = useCallback(
@@ -162,7 +239,9 @@ export function useClaim(): UseClaimResult {
         return false;
       }
       if (!signer) {
-        claimTx.setError("Conecta tu wallet en Devnet para cobrar los fondos.");
+        claimTx.setError(
+          "Conecta tu billetera digital para confirmar esta operación.",
+        );
         return false;
       }
 
@@ -184,7 +263,7 @@ export function useClaim(): UseClaimResult {
           return {
             signature,
             successMessage:
-              "Cobro confirmado. Los USDC fueron enviados a tu wallet.",
+              "¡Listo! Tu apoyo fue enviado a tu billetera.",
           };
         });
 
@@ -201,8 +280,11 @@ export function useClaim(): UseClaimResult {
 
   return {
     configured: Boolean(programPubkey),
-    connected: Boolean(signer),
-    walletAddress: address,
+    connected: Boolean(readAddress),
+    canSign,
+    usingEmbeddedWallet,
+    walletAddress: readAddress,
+    embeddedWalletBalanceBaseUnits,
     loading,
     error,
     items,

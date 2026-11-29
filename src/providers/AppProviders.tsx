@@ -18,8 +18,10 @@ import {
 import { getPublicConfig } from "@/lib/config/env";
 import {
   deriveEmailLoginPhase,
+  deriveLastLoginProvider,
   formatPollarAuthError,
 } from "@/lib/auth/pollar-helpers";
+import { AutoLinkBeneficiaryWallet } from "@/components/auth/AutoLinkBeneficiaryWallet";
 import {
   ArkaAuthContext,
   type ArkaAuthContextValue,
@@ -65,6 +67,13 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
     [client],
   );
 
+  const resendEmailCode = useCallback(
+    (email: string) => {
+      client.sendEmailCode(email.trim());
+    },
+    [client],
+  );
+
   const cancelLogin = useCallback(() => {
     client.cancelLogin();
   }, [client]);
@@ -80,13 +89,43 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
     [login],
   );
 
-  const externalSolanaAddress = useMemo(() => {
-    const wallet = client.getWallet();
-    if (wallet?.chain !== "SOLANA" || wallet.custody !== "external") {
-      return null;
+  /**
+   * Pollar permite firmar transacciones Anchor arbitrarias (`signSolanaTransaction`)
+   * únicamente cuando la wallet Solana de la sesión es `custody: "external"`
+   * (una wallet tipo Phantom/Solflare conectada de verdad). Las wallets
+   * embebidas (`internal`) o passkey (`smart`) de Pollar solo saben construir
+   * pagos simples predefinidos (`operation: "payment"`), no las instrucciones
+   * personalizadas que usa el programa de ARKA (crear bóveda, depositar,
+   * agregar beneficiario, cobrar, etc.). Por eso aquí solo se reconoce
+   * `external`: usarla para cualquier otra custodia produce el error del SDK
+   * `Wallet "none" cannot sign a Solana transaction.` al intentar firmar.
+   */
+  const solanaWallets = useMemo(() => {
+    if (!isAuthenticated) {
+      return [];
     }
-    return wallet.address;
+    // `authState` entra en las dependencias a propósito: tras conectar una
+    // wallet externa a través de Pollar (login SIWS), `isAuthenticated` puede
+    // volverse true en un render anterior a que `client.getWallets()` ya
+    // tenga esa wallet. Sin esto, este memo se queda con la lista vacía
+    // (o desactualizada) para siempre, aunque el componente vuelva a
+    // renderizarse cuando cambia `authState` — React no recalcula un memo
+    // solo porque el componente se vuelva a renderizar, solo cuando cambia
+    // alguna de sus dependencias.
+    void authState;
+    return client.getWallets().filter((item) => item.chain === "SOLANA");
   }, [authState, client, isAuthenticated]);
+
+  const externalSolanaAddress =
+    solanaWallets.find((item) => item.custody === "external")?.address ?? null;
+
+  /**
+   * Wallet embebida (`custody: "internal"`), creada automáticamente por
+   * Pollar al validar el correo. Se expone solo para lectura/identificación
+   * (ver `pollarEmbeddedAddress` en ArkaAuthContext) — nunca para firmar.
+   */
+  const embeddedSolanaAddress =
+    solanaWallets.find((item) => item.custody === "internal")?.address ?? null;
 
   const solanaAdapters = useMemo(
     () =>
@@ -122,7 +161,7 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
 
     const errorMessage =
       authState.step === "error"
-        ? formatPollarAuthError(authState.errorCode, authState.message)
+        ? formatPollarAuthError(authState.errorCode)
         : null;
 
     return {
@@ -134,12 +173,15 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
       email: profile?.mail ?? profile?.providers.email?.address ?? null,
       pendingEmail,
       pollarSolanaAddress: externalSolanaAddress,
+      pollarEmbeddedAddress: embeddedSolanaAddress,
       canSignWithPollar: Boolean(externalSolanaAddress && signWithPollar),
       solanaAdapters,
       loginWithSolana,
       signWithPollar,
       errorMessage,
+      lastLoginProvider: deriveLastLoginProvider(authState),
       sendEmailCode,
+      resendEmailCode,
       verifyEmailCode,
       cancelLogin,
       logout,
@@ -150,10 +192,12 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
     cancelLogin,
     client,
     configStatus,
+    embeddedSolanaAddress,
     externalSolanaAddress,
     isAuthenticated,
     loginWithSolana,
     logout,
+    resendEmailCode,
     retryConfig,
     sendEmailCode,
     signWithPollar,
@@ -164,6 +208,7 @@ function PollarAuthBridge({ children }: { children: ReactNode }) {
 
   return (
     <ArkaAuthContext.Provider value={value}>
+      <AutoLinkBeneficiaryWallet />
       {children}
     </ArkaAuthContext.Provider>
   );
@@ -190,6 +235,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       email: null,
       pendingEmail: null,
       pollarSolanaAddress: null,
+      pollarEmbeddedAddress: null,
       canSignWithPollar: false,
       solanaAdapters: [],
       loginWithSolana: () => {},
@@ -197,7 +243,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       errorMessage: publicConfig.pollarPublishableKey
         ? null
         : "Falta configurar NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY en .env.local para habilitar el acceso por correo.",
+      lastLoginProvider: null,
       sendEmailCode: () => {},
+      resendEmailCode: () => {},
       verifyEmailCode: () => {},
       cancelLogin: () => {},
       logout: async () => {},

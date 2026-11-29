@@ -89,7 +89,7 @@ export function useCreateVault(): UseCreateVaultResult {
       }
 
       if (!signer) {
-        tx.setError("Conecta tu cuenta firmante en Solana Devnet para continuar.");
+        tx.setError("Conecta tu billetera digital para confirmar esta operación.");
         return null;
       }
 
@@ -132,7 +132,8 @@ export function useCreateVault(): UseCreateVaultResult {
 
         return {
           signature,
-          successMessage: "Bóveda creada y confirmada en Solana Devnet.",
+          successMessage:
+            "¡Bóveda creada! Ya puedes aportar fondos y registrar beneficiarios.",
         };
       });
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useConnection } from "@solana/wallet-adapter-react";
 import { getPublicConfig } from "@/lib/config/env";
+import { useArkaSigner } from "./useArkaSigner";
 import { parseSolanaPublicKey } from "@/lib/solana/signer";
 import {
   fetchOrganization,
@@ -53,7 +54,8 @@ export interface UseVaultsResult {
  */
 export function useVaults(): UseVaultsResult {
   const { connection } = useConnection();
-  const { publicKey } = useWallet();
+  const { signer } = useArkaSigner();
+  const publicKey = signer?.publicKey ?? null;
   const publicConfig = useMemo(() => getPublicConfig(), []);
 
   const programPubkey = useMemo(
@@ -109,7 +111,7 @@ export function useVaults(): UseVaultsResult {
     EMPTY_VAULTS_SNAPSHOT,
     Boolean(programPubkey && mintPubkey && publicKey),
     fetcher,
-    "No se pudieron consultar las bóvedas en Solana Devnet.",
+    "No pudimos cargar tus bóvedas. Inténtalo de nuevo.",
   );
 
   const totalReservedBaseUnits = useMemo(

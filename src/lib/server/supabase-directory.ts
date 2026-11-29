@@ -192,7 +192,7 @@ export async function upsertBeneficiaryProfile(
   const pubkey = parseSolanaPublicKey(input.walletAddress);
   if (!pubkey) {
     throw new DirectoryRequestError(
-      "La dirección Solana proporcionada no es válida.",
+      "El código de cuenta no es válido.",
       400,
     );
   }
@@ -222,7 +222,7 @@ export async function upsertBeneficiaryProfile(
     const text = await response.text().catch(() => "");
     if (/23505|duplicate|unique/i.test(text)) {
       throw new DirectoryRequestError(
-        "Esta wallet Solana ya está vinculada a otro correo electrónico.",
+        "Esta cuenta ya está vinculada a otro correo electrónico.",
         409,
       );
     }

@@ -123,7 +123,7 @@ export function validateAddBeneficiaryInput(params: {
   if (!parsedKey) {
     return {
       ok: false,
-      error: "Ingresa una dirección Solana válida en formato base58.",
+      error: "Ese código de cuenta no es válido. Revisa que esté completo.",
     };
   }
 
@@ -176,7 +176,7 @@ export function validateDepositInput(
   ) {
     return {
       ok: false,
-      error: "El monto supera tu saldo USDC disponible en esta cuenta.",
+      error: "El monto supera tu saldo disponible.",
     };
   }
   return parsed;

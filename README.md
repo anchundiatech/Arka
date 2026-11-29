@@ -4,7 +4,7 @@
 
 Imagine being a farmer who loses an entire harvest to a flood triggered by El Niño.
 
-You don't just lose your crops—you also lose your income and the ability to plant again.
+You don't just lose your crops-you also lose your income and the ability to plant again.
 
 Now imagine that before that emergency struck, a fund was already prepared to help you.
 

@@ -64,7 +64,7 @@ describe("IDL y errores del programa ARKA", () => {
     ).toBe("La bóveda aún no ha sido activada por el evento");
 
     expect(parseArkaProgramError(new Error("User rejected the request."))).toMatch(
-      /cancelada/i,
+      /cancelaste/i,
     );
   });
 });

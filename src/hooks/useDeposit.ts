@@ -39,7 +39,7 @@ export function useDeposit(
         return false;
       }
       if (!signer) {
-        tx.setError("Conecta tu wallet en Devnet para aportar USDC.");
+        tx.setError("Conecta tu billetera digital para confirmar esta operación.");
         return false;
       }
       if (vault.status !== "active") {
@@ -72,7 +72,7 @@ export function useDeposit(
         );
         return {
           signature,
-          successMessage: "Aporte en USDC confirmado en Solana Devnet.",
+          successMessage: "¡Gracias! Tu aporte quedó registrado.",
         };
       });
 
