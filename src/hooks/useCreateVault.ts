@@ -1,17 +1,18 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { useConnection } from "@solana/wallet-adapter-react";
 import { getPublicConfig } from "@/lib/config/env";
 import {
-  createDevnetAnchorSigner,
   parseSolanaPublicKey,
   signSendAndConfirmTransaction,
 } from "@/lib/solana/signer";
+import { useArkaSigner } from "./useArkaSigner";
 import {
   createInitializeVaultTransaction,
   fetchOrganization,
 } from "@/lib/solana/program";
+import { writeVaultAlias } from "@/lib/solana/vault-aliases";
 import type { ArkaOrganizationAccount } from "@/lib/solana/idl";
 import {
   validateVaultCreationInput,
@@ -24,6 +25,7 @@ export interface UseCreateVaultResult {
   configured: boolean;
   connected: boolean;
   organization: ArkaOrganizationAccount | null;
+  organizationError: string | null;
   checkingOrganization: boolean;
   txState: TxActionState;
   createdVaultAddress: string | null;
@@ -36,7 +38,7 @@ export interface UseCreateVaultResult {
  */
 export function useCreateVault(): UseCreateVaultResult {
   const { connection } = useConnection();
-  const { publicKey, signTransaction, signAllTransactions } = useWallet();
+  const { signer } = useArkaSigner();
   const tx = useTxAction();
 
   const publicConfig = useMemo(() => getPublicConfig(), []);
@@ -55,34 +57,27 @@ export function useCreateVault(): UseCreateVaultResult {
     [publicConfig.usdcMint],
   );
 
-  const signer = useMemo(
-    () =>
-      createDevnetAnchorSigner({
-        publicKey,
-        signTransaction,
-        signAllTransactions,
-      }),
-    [publicKey, signAllTransactions, signTransaction],
-  );
-
   const [createdVaultAddress, setCreatedVaultAddress] = useState<string | null>(
     null,
   );
 
   const fetchOrg = useCallback(async () => {
-    if (!programPubkey || !publicKey) {
+    if (!programPubkey || !signer) {
       return null;
     }
-    return fetchOrganization(connection, programPubkey, publicKey);
-  }, [connection, programPubkey, publicKey]);
+    return fetchOrganization(connection, programPubkey, signer.publicKey);
+  }, [connection, programPubkey, signer]);
 
-  const { data: organization, loading: checkingOrganization } =
-    useAsyncResource<ArkaOrganizationAccount | null>(
-      null,
-      Boolean(programPubkey && publicKey),
-      fetchOrg,
-      "No se pudo verificar el estado de la organización.",
-    );
+  const {
+    data: organization,
+    loading: checkingOrganization,
+    error: organizationError,
+  } = useAsyncResource<ArkaOrganizationAccount | null>(
+    null,
+    Boolean(programPubkey && signer),
+    fetchOrg,
+    "No se pudo verificar el estado de la organización.",
+  );
 
   const submitCreateVault = useCallback(
     async (input: VaultCreationInput): Promise<string | null> => {
@@ -100,7 +95,7 @@ export function useCreateVault(): UseCreateVaultResult {
 
       if (!organization || !organization.active) {
         tx.setError(
-          "Tu cuenta no figura como organización activa en el contrato. Solicita su registro antes de crear bóvedas.",
+          "tu organización aún no está autorizada. Solicita su registro antes de crear bóvedas.",
         );
         return null;
       }
@@ -132,6 +127,7 @@ export function useCreateVault(): UseCreateVaultResult {
         );
 
         resultingVaultAddress = vaultPda.toBase58();
+        writeVaultAlias(resultingVaultAddress, input.alias ?? "");
         setCreatedVaultAddress(resultingVaultAddress);
 
         return {
@@ -149,6 +145,7 @@ export function useCreateVault(): UseCreateVaultResult {
     configured: Boolean(programPubkey && mintPubkey),
     connected: Boolean(signer),
     organization,
+    organizationError,
     checkingOrganization,
     txState: tx.state,
     createdVaultAddress,
