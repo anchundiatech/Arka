@@ -1,0 +1,295 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { useConnection } from "@solana/wallet-adapter-react";
+import { getPublicConfig } from "@/lib/config/env";
+import {
+  parseSolanaPublicKey,
+  signSendAndConfirmTransaction,
+} from "@/lib/solana/signer";
+import {
+  createAddBeneficiaryTransaction,
+  createCloseVaultTransaction,
+  fetchBeneficiariesForVault,
+  fetchTokenAccountBaseUnits,
+  fetchVaultByAddress,
+  fetchWalletUsdcBaseUnits,
+} from "@/lib/solana/program";
+import type {
+  ArkaBeneficiaryAccount,
+  ArkaVaultAccount,
+} from "@/lib/solana/idl";
+import { validateAddBeneficiaryInput } from "@/lib/solana/vault-validation";
+import { useArkaSigner } from "./useArkaSigner";
+import { useAsyncResource } from "./useAsyncResource";
+import { useDeposit } from "./useDeposit";
+import { useTxAction, type TxActionState } from "./useTxAction";
+
+export interface VaultRecentSignature {
+  signature: string;
+  blockTime: number | null;
+  failed: boolean;
+}
+
+interface VaultSnapshot {
+  vault: ArkaVaultAccount | null;
+  vaultTokenBalanceBaseUnits: bigint;
+  beneficiaries: ArkaBeneficiaryAccount[];
+  recentSignatures: VaultRecentSignature[];
+  userUsdcBalanceBaseUnits: bigint | null;
+  hasUserUsdcAta: boolean;
+  notFoundError: string | null;
+}
+
+const EMPTY_VAULT_SNAPSHOT: VaultSnapshot = {
+  vault: null,
+  vaultTokenBalanceBaseUnits: BigInt(0),
+  beneficiaries: [],
+  recentSignatures: [],
+  userUsdcBalanceBaseUnits: null,
+  hasUserUsdcAta: false,
+  notFoundError: null,
+};
+
+export interface UseVaultResult {
+  configured: boolean;
+  loading: boolean;
+  error: string | null;
+  vault: ArkaVaultAccount | null;
+  vaultTokenBalanceBaseUnits: bigint;
+  beneficiaries: ArkaBeneficiaryAccount[];
+  recentSignatures: VaultRecentSignature[];
+  userUsdcBalanceBaseUnits: bigint | null;
+  hasUserUsdcAta: boolean;
+  isAuthority: boolean;
+  depositTx: TxActionState;
+  beneficiaryTx: TxActionState;
+  closeTx: TxActionState;
+  refresh: () => Promise<void>;
+  submitDeposit: (amountInput: string) => Promise<boolean>;
+  submitAddBeneficiary: (
+    walletInput: string,
+    percentInput: string,
+  ) => Promise<boolean>;
+  submitCloseVault: () => Promise<boolean>;
+}
+
+export function useVault(vaultAddressStr: string): UseVaultResult {
+  const { connection } = useConnection();
+  const { signer } = useArkaSigner();
+  const publicConfig = useMemo(() => getPublicConfig(), []);
+
+  const programPubkey = useMemo(
+    () =>
+      publicConfig.programId
+        ? parseSolanaPublicKey(publicConfig.programId)
+        : null,
+    [publicConfig.programId],
+  );
+  const vaultPubkey = useMemo(
+    () => parseSolanaPublicKey(vaultAddressStr),
+    [vaultAddressStr],
+  );
+
+  const beneficiaryTx = useTxAction();
+  const closeTx = useTxAction();
+
+  const fetcher = useCallback(async (): Promise<VaultSnapshot> => {
+    if (!programPubkey || !vaultPubkey) {
+      return EMPTY_VAULT_SNAPSHOT;
+    }
+
+    const vaultAccount = await fetchVaultByAddress(
+      connection,
+      programPubkey,
+      vaultPubkey,
+    );
+
+    if (!vaultAccount) {
+      return {
+        ...EMPTY_VAULT_SNAPSHOT,
+        notFoundError: "Esta bóveda no existe en Devnet o ya fue cerrada.",
+      };
+    }
+
+    const signerKey = signer?.publicKey ?? null;
+    const [tokenBalance, beneficiaryList, sigs, walletUsdc] = await Promise.all(
+      [
+        fetchTokenAccountBaseUnits(connection, vaultAccount.vaultToken),
+        fetchBeneficiariesForVault(connection, programPubkey, vaultPubkey),
+        connection.getSignaturesForAddress(vaultPubkey, { limit: 8 }),
+        signerKey
+          ? fetchWalletUsdcBaseUnits(connection, signerKey, vaultAccount.mint)
+          : Promise.resolve(null),
+      ],
+    );
+
+    return {
+      vault: vaultAccount,
+      vaultTokenBalanceBaseUnits: tokenBalance ?? BigInt(0),
+      beneficiaries: beneficiaryList,
+      recentSignatures: sigs.map((item) => ({
+        signature: item.signature,
+        blockTime: item.blockTime ?? null,
+        failed: item.err !== null,
+      })),
+      userUsdcBalanceBaseUnits: walletUsdc ? walletUsdc.balanceBaseUnits : null,
+      hasUserUsdcAta: walletUsdc ? walletUsdc.exists : false,
+      notFoundError: null,
+    };
+  }, [connection, programPubkey, signer, vaultPubkey]);
+
+  const { data, loading, error: rpcError, refresh } = useAsyncResource(
+    EMPTY_VAULT_SNAPSHOT,
+    Boolean(programPubkey && vaultPubkey),
+    fetcher,
+    "No se pudo cargar la información on-chain de la bóveda.",
+  );
+
+  const configOrParamError = !programPubkey
+    ? "Falta configurar NEXT_PUBLIC_PROGRAM_ID en .env.local."
+    : !vaultPubkey
+      ? "La dirección de la bóveda no es válida."
+      : null;
+
+  const vault = data.vault;
+  const isAuthority = Boolean(
+    vault && signer && vault.authority.equals(signer.publicKey),
+  );
+
+  const { txState: depositTx, submitDeposit } = useDeposit(
+    vault,
+    refresh,
+    data.userUsdcBalanceBaseUnits,
+    data.hasUserUsdcAta,
+  );
+
+  const submitAddBeneficiary = useCallback(
+    async (walletInput: string, percentInput: string): Promise<boolean> => {
+      if (!programPubkey || !vault) {
+        beneficiaryTx.setError("La bóveda no está disponible.");
+        return false;
+      }
+      if (!signer || !isAuthority) {
+        beneficiaryTx.setError(
+          "Solo la cuenta creadora de la bóveda puede registrar beneficiarios.",
+        );
+        return false;
+      }
+      if (vault.status !== "active") {
+        beneficiaryTx.setError(
+          "No se pueden agregar beneficiarios después de activada la bóveda.",
+        );
+        return false;
+      }
+
+      const validated = validateAddBeneficiaryInput({
+        walletInput,
+        percentInput,
+        currentTotalBps: vault.totalSharesBps,
+        existingWallets: data.beneficiaries.map((b) => b.wallet.toBase58()),
+      });
+      if (!validated.ok) {
+        beneficiaryTx.setError(validated.error);
+        return false;
+      }
+
+      const beneficiaryPubkey = parseSolanaPublicKey(
+        validated.value.walletAddress,
+      );
+      if (!beneficiaryPubkey) {
+        beneficiaryTx.setError("Dirección de beneficiario inválida.");
+        return false;
+      }
+
+      const ok = await beneficiaryTx.execute(async () => {
+        const { transaction } = createAddBeneficiaryTransaction({
+          programId: programPubkey,
+          authority: signer.publicKey,
+          vaultPda: vault.address,
+          beneficiaryWallet: beneficiaryPubkey,
+          shareBps: validated.value.shareBps,
+        });
+        const { signature } = await signSendAndConfirmTransaction(
+          connection,
+          signer,
+          transaction,
+        );
+        return {
+          signature,
+          successMessage: "Beneficiario registrado on-chain.",
+        };
+      });
+
+      if (ok) {
+        await refresh();
+      }
+      return ok;
+    },
+    [
+      beneficiaryTx,
+      connection,
+      data.beneficiaries,
+      isAuthority,
+      programPubkey,
+      refresh,
+      signer,
+      vault,
+    ],
+  );
+
+  const submitCloseVault = useCallback(async (): Promise<boolean> => {
+    if (!programPubkey || !vault) {
+      closeTx.setError("La bóveda no está disponible.");
+      return false;
+    }
+    if (!signer || !isAuthority) {
+      closeTx.setError(
+        "Solo la cuenta creadora puede cerrar o cancelar esta bóveda.",
+      );
+      return false;
+    }
+
+    const ok = await closeTx.execute(async () => {
+      const transaction = await createCloseVaultTransaction(connection, {
+        programId: programPubkey,
+        authority: signer.publicKey,
+        vault,
+      });
+      const { signature } = await signSendAndConfirmTransaction(
+        connection,
+        signer,
+        transaction,
+      );
+      return {
+        signature,
+        successMessage: "Bóveda cerrada y fondos reembolsados en Solana Devnet.",
+      };
+    });
+
+    if (ok) {
+      await refresh();
+    }
+    return ok;
+  }, [closeTx, connection, isAuthority, programPubkey, refresh, signer, vault]);
+
+  return {
+    configured: Boolean(programPubkey),
+    loading,
+    error: configOrParamError ?? rpcError ?? data.notFoundError,
+    vault,
+    vaultTokenBalanceBaseUnits: data.vaultTokenBalanceBaseUnits,
+    beneficiaries: data.beneficiaries,
+    recentSignatures: data.recentSignatures,
+    userUsdcBalanceBaseUnits: data.userUsdcBalanceBaseUnits,
+    hasUserUsdcAta: data.hasUserUsdcAta,
+    isAuthority,
+    depositTx,
+    beneficiaryTx: beneficiaryTx.state,
+    closeTx: closeTx.state,
+    refresh,
+    submitDeposit,
+    submitAddBeneficiary,
+    submitCloseVault,
+  };
+}
