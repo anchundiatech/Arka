@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s · ARKA",
   },
   description:
-    "Reserva tus ahorros en USDC y protege a tu familia o beneficiarios ante eventos climáticos en Solana Devnet.",
+    "Fondos comunitarios de emergencia que protegen a agricultores y familias ante eventos climáticos.",
 };
 
 export default function RootLayout({

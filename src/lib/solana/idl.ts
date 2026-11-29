@@ -257,7 +257,7 @@ export function parseArkaProgramError(error: unknown): string {
         : "Error desconocido al ejecutar la operación.";
 
   if (/user rejected/i.test(rawMessage) || /rejected the request/i.test(rawMessage)) {
-    return "La firma fue cancelada en tu wallet.";
+    return "Cancelaste la operación. No se hizo ningún cambio.";
   }
 
   const hexCodeMatch = rawMessage.match(/custom program error:\s*0x([0-9a-f]+)/i);
@@ -293,11 +293,11 @@ export function parseArkaProgramError(error: unknown): string {
   }
 
   if (/insufficient funds|insufficient lamports/i.test(rawMessage)) {
-    return "Fondos insuficientes para cubrir la operación o la comisión de red en Devnet.";
+    return "No hay saldo suficiente para completar la operación.";
   }
 
   if (/AccountNotInitialized/i.test(rawMessage)) {
-    return "Una de las cuentas requeridas en Solana aún no está inicializada.";
+    return "Falta preparar una cuenta para esta operación. Inténtalo de nuevo en unos segundos.";
   }
 
   return rawMessage;

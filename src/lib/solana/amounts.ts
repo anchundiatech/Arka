@@ -15,7 +15,7 @@ export type ParseResult<T> =
 export function parseUsdcToBaseUnits(raw: string): ParseResult<bigint> {
   const trimmed = raw.trim();
   if (trimmed.length === 0) {
-    return { ok: false, error: "Ingresa un monto en USDC." };
+    return { ok: false, error: "Ingresa un monto." };
   }
   if (!/^\d+(\.\d+)?$/.test(trimmed)) {
     return {

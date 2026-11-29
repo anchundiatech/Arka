@@ -108,7 +108,8 @@ export function useVault(vaultAddressStr: string): UseVaultResult {
     if (!vaultAccount) {
       return {
         ...EMPTY_VAULT_SNAPSHOT,
-        notFoundError: "Esta bóveda no existe en Devnet o ya fue cerrada.",
+        notFoundError:
+          "No encontramos esta bóveda. Puede que el código sea incorrecto o que ya se haya cerrado.",
       };
     }
 
@@ -263,7 +264,7 @@ export function useVault(vaultAddressStr: string): UseVaultResult {
       );
       return {
         signature,
-        successMessage: "Bóveda cerrada y fondos reembolsados en Solana Devnet.",
+        successMessage: "Bóveda cerrada. El dinero restante volvió a tu billetera.",
       };
     });
 

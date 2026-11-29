@@ -52,7 +52,7 @@ export function getClaimWindow(
       opensAt: vault.triggeredAt,
       closesAt,
       remainingSeconds: 0,
-      label: "La ventana de cobro ya cerró",
+      label: "El plazo para cobrar ya terminó",
     };
   }
 
@@ -61,6 +61,6 @@ export function getClaimWindow(
     opensAt: vault.triggeredAt,
     closesAt,
     remainingSeconds,
-    label: `Ventana de seguridad abierta · cierra en ${formatDuration(remainingSeconds)}`,
+    label: `Puedes cobrar ahora · quedan ${formatDuration(remainingSeconds)}`,
   };
 }

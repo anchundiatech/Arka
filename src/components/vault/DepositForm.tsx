@@ -67,7 +67,7 @@ export function DepositForm({
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="eyebrow">Aporte · USDC</p>
+          <p className="eyebrow">Aportar fondos</p>
           <h2 className="mt-1 font-display text-2xl font-semibold">
             Aportar a la bóveda
           </h2>
@@ -78,16 +78,15 @@ export function DepositForm({
         >
           Disponible:{" "}
           {userUsdcBalanceBaseUnits !== null
-            ? `${formatBaseUnitsToUsdc(userUsdcBalanceBaseUnits)} USDC`
-            : "Conecta cuenta"}
+            ? `US$ ${formatBaseUnitsToUsdc(userUsdcBalanceBaseUnits)}`
+            : "—"}
         </span>
       </div>
 
       {!walletReady && (
         <div className="alert alert-soft alert-info">
           <span>
-            Conecta una cuenta Solana con saldo USDC en Devnet para poder
-            depositar.
+            Conecta tu billetera digital para aportar fondos a esta bóveda.
           </span>
         </div>
       )}
@@ -95,7 +94,8 @@ export function DepositForm({
       {!hasUserUsdcAta && userUsdcBalanceBaseUnits !== null && (
         <div className="alert alert-soft alert-warning">
           <span>
-            Tu cuenta aún no tiene saldo USDC para este mint en Devnet.
+            Tu billetera todavía no tiene saldo. Agrega fondos para poder
+            aportar.
           </span>
         </div>
       )}
@@ -105,7 +105,7 @@ export function DepositForm({
           htmlFor="deposit-usdc-input"
           className="label pb-1.5 text-sm font-medium"
         >
-          Monto a depositar (USDC)
+          Monto a aportar (US$)
         </label>
         <div className="flex gap-2">
           <input
@@ -146,7 +146,7 @@ export function DepositForm({
 
       <TxFeedbackBanner
         state={txState}
-        loadingText="Confirmando depósito USDC en Solana Devnet..."
+        loadingText="Registrando tu aporte..."
       />
 
       <button
@@ -154,7 +154,7 @@ export function DepositForm({
         disabled={busy}
         className="btn btn-primary min-h-11 w-full text-sm font-semibold sm:w-auto sm:px-6"
       >
-        {txState.status === "loading" ? "Depositando..." : "Depositar USDC"}
+        {txState.status === "loading" ? "Aportando..." : "Aportar fondos"}
       </button>
     </form>
   );

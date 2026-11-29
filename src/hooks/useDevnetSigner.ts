@@ -104,7 +104,7 @@ export function useDevnetSigner(): UseDevnetSignerResult {
       setSolBalance(lamports / LAMPORTS_PER_SOL);
       setWalletError(null);
     } catch {
-      setWalletError("No se pudo consultar el saldo SOL en Devnet.");
+      setWalletError("No se pudo consultar el saldo de tu billetera.");
     } finally {
       setLoadingBalance(false);
     }
@@ -125,7 +125,7 @@ export function useDevnetSigner(): UseDevnetSignerResult {
       })
       .catch(() => {
         if (!cancelled) {
-          setWalletError("No se pudo consultar el saldo SOL en Devnet.");
+          setWalletError("No se pudo consultar el saldo de tu billetera.");
         }
       });
 
@@ -144,7 +144,7 @@ export function useDevnetSigner(): UseDevnetSignerResult {
           const message =
             err instanceof Error
               ? err.message
-              : "No se pudo conectar la wallet Solana.";
+              : "No se pudo conectar tu billetera digital.";
           setWalletError(message);
         }
         return;
@@ -166,7 +166,7 @@ export function useDevnetSigner(): UseDevnetSignerResult {
       const message =
         err instanceof Error
           ? err.message
-          : "No se pudo conectar la wallet Solana.";
+          : "No se pudo conectar tu billetera digital.";
       setWalletError(message);
     });
   }, [connect, wallet?.adapter.name]);
@@ -188,7 +188,7 @@ export function useDevnetSigner(): UseDevnetSignerResult {
         status: "error",
         signature: null,
         explorerUrl: null,
-        error: "Conecta primero una wallet compatible en Devnet.",
+        error: "Conecta primero tu billetera digital.",
       });
       return;
     }
@@ -222,7 +222,7 @@ export function useDevnetSigner(): UseDevnetSignerResult {
       const message =
         err instanceof Error
           ? err.message
-          : "No se pudo firmar o confirmar la transacción en Devnet.";
+          : "No se pudo completar la prueba. Inténtalo de nuevo.";
       setSignTestState({
         status: "error",
         signature: null,

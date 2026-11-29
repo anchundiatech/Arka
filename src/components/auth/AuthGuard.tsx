@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useArkaAuth } from "@/hooks/useArkaAuth";
 import { useDevnetSigner } from "@/hooks/useDevnetSigner";
 
 export function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { configured, configStatus, isAuthenticated } = useArkaAuth();
   const { connected, connecting } = useDevnetSigner();
 
@@ -20,9 +21,10 @@ export function AuthGuard({ children }: { children: ReactNode }) {
       return;
     }
     if (configured || !connecting) {
-      router.replace("/login");
+      const next = pathname && pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : "";
+      router.replace(`/login${next}`);
     }
-  }, [configured, connecting, hasSession, isChecking, router]);
+  }, [configured, connecting, hasSession, isChecking, pathname, router]);
 
   if (!configured && !connected && !connecting) {
     return (
@@ -39,7 +41,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
             <code className="rounded-field bg-base-200 px-1.5 py-0.5 font-mono text-xs">
               NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY
             </code>{" "}
-            en tu archivo <code className="font-mono text-xs">.env.local</code>, o inicia sesión conectando tu wallet Solana.
+            en tu archivo <code className="font-mono text-xs">.env.local</code>, o inicia sesión con tu billetera digital.
           </p>
           <Link
             href="/login"

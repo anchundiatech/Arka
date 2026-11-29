@@ -63,7 +63,7 @@ export function BeneficiaryEmailLinkCard({
       setSaveError(
         err instanceof Error
           ? err.message
-          : "No se pudo vincular tu correo en Supabase.",
+          : "No se pudo vincular tu correo. Inténtalo de nuevo.",
       );
     } finally {
       setSaving(false);
@@ -75,7 +75,7 @@ export function BeneficiaryEmailLinkCard({
       aria-labelledby="link-email-heading"
       className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6"
     >
-      <p className="eyebrow">Directorio de beneficiarios</p>
+      <p className="eyebrow">Tu perfil de beneficiario</p>
       <h2
         id="link-email-heading"
         className="mt-1 font-display text-2xl font-semibold"
@@ -83,8 +83,8 @@ export function BeneficiaryEmailLinkCard({
         Vincular tu correo
       </h2>
       <p className="mt-2 text-sm text-base-content/70">
-        Asocia tu correo a esta cuenta Solana para que el organizador pueda
-        registrarte usando solo tu correo.
+        Así la organización podrá registrarte usando solo tu correo y
+        reconocerte en la lista de beneficiarios.
       </p>
 
       <div aria-live="polite">

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { DevnetSignerCard } from "@/components/solana/DevnetSignerCard";
 import { TxFeedbackBanner } from "@/components/ui/TxFeedbackBanner";
 import type { TxActionState } from "@/hooks/useTxAction";
 import {
@@ -36,10 +37,9 @@ export function CreateVaultForm({
   createdVaultAddress,
   onSubmit,
 }: CreateVaultFormProps) {
+  const generatedVaultId = useId().replace(/\D/g, "") || "1";
   const [alias, setAlias] = useState("");
-  const [vaultId, setVaultId] = useState(() =>
-    Math.floor(Date.now() / 1000).toString(),
-  );
+  const [vaultId, setVaultId] = useState(generatedVaultId);
   const [regionId, setRegionId] = useState("101");
   const [thresholdMm, setThresholdMm] = useState("150");
   const [windowDays, setWindowDays] = useState("7");
@@ -83,15 +83,12 @@ export function CreateVaultForm({
   return (
     <div className="space-y-5">
       {!connected && (
-        <div role="alert" className="alert alert-soft alert-warning alert-vertical items-start gap-2">
-          <span className="font-semibold">Cuenta firmante requerida</span>
-          <span className="text-sm text-base-content/75">
-            Conecta tu cuenta de Solana Devnet desde el{" "}
-            <Link href="/org" className="font-semibold text-primary underline underline-offset-4">
-              panel de organización
-            </Link>{" "}
-            para firmar la creación de la bóveda.
-          </span>
+        <div className="space-y-3">
+          <p className="text-sm text-base-content/70">
+            Para crear la bóveda necesitas confirmarla con tu billetera.
+            Conéctala aquí mismo y continúa con el formulario.
+          </p>
+          <DevnetSignerCard />
         </div>
       )}
 
@@ -107,11 +104,12 @@ export function CreateVaultForm({
         !organizationActive && (
           <div role="alert" className="alert alert-soft alert-warning alert-vertical items-start gap-2">
             <span className="font-semibold">
-              tu organización aún no está autorizada
+              Tu organización aún no está autorizada
             </span>
             <span className="text-sm text-base-content/75">
-              El contrato exige que la cuenta creadora esté registrada como
-              organización activa. Solicita su registro antes de crear bóvedas.
+              Para proteger a las comunidades, solo las organizaciones
+              verificadas pueden crear bóvedas. Contacta al equipo de ARKA para
+              completar la verificación.
             </span>
           </div>
         )}
@@ -140,16 +138,19 @@ export function CreateVaultForm({
               placeholder="Ej. Reserva de emergencia Parroquia Norte"
             />
             <span className="label-text-alt mt-1 text-xs text-base-content/60">
-              Etiqueta local para tu equipo; el contrato guarda el identificador numérico.
+              Un nombre fácil de reconocer para tu equipo.
             </span>
           </div>
 
-          <div className="form-control w-full">
+          <details className="form-control w-full sm:order-last sm:col-span-2">
+            <summary className="cursor-pointer text-xs font-semibold text-base-content/60 underline underline-offset-4">
+              Opciones avanzadas
+            </summary>
             <label
               htmlFor="vault-id-input"
-              className="label pb-1.5 text-sm font-medium"
+              className="label mt-3 pb-1.5 text-sm font-medium"
             >
-              Identificador único de bóveda
+              Número interno de la bóveda
             </label>
             <input
               id="vault-id-input"
@@ -160,16 +161,19 @@ export function CreateVaultForm({
               aria-invalid={localError !== null}
               aria-describedby={describedBy}
               onChange={(event) => setVaultId(event.target.value)}
-              className="input input-bordered min-h-11 w-full font-mono text-sm"
+              className="input input-bordered min-h-11 w-full font-mono text-sm sm:max-w-xs"
             />
-          </div>
+            <span className="label-text-alt mt-1 text-xs text-base-content/60">
+              Lo generamos por ti. Cámbialo solo si tu equipo usa su propia numeración.
+            </span>
+          </details>
 
           <div className="form-control w-full">
             <label
               htmlFor="vault-region-input"
               className="label pb-1.5 text-sm font-medium"
             >
-              Zona (código numérico)
+              Zona a proteger
             </label>
             <input
               id="vault-region-input"
@@ -213,7 +217,7 @@ export function CreateVaultForm({
               htmlFor="vault-threshold-input"
               className="label pb-1.5 text-sm font-medium"
             >
-              Umbral de lluvia acumulada (mm)
+              Lluvia que activa la emergencia (mm)
             </label>
             <input
               id="vault-threshold-input"
@@ -234,7 +238,7 @@ export function CreateVaultForm({
               htmlFor="vault-window-input"
               className="label pb-1.5 text-sm font-medium"
             >
-              Ventana de medición (días)
+              Periodo de medición (días)
             </label>
             <input
               id="vault-window-input"
@@ -257,14 +261,13 @@ export function CreateVaultForm({
           role="status"
           className="rounded-field border border-base-300 bg-base-200 p-4 text-sm"
         >
-          <p className="eyebrow">Resumen de configuración</p>
+          <p className="eyebrow">Resumen</p>
           {preview.ok ? (
             <p className="mt-2 text-base-content/75">
               Se creará la bóveda{" "}
               <strong className="font-display">{alias.trim() || "Sin nombre"}</strong>{" "}
-              con ID <strong className="font-mono">#{preview.value.vaultId.toString()}</strong>{" "}
               para la <strong>Zona {preview.value.regionId}</strong>. Se activará
-              con al menos <strong>{preview.value.thresholdMm} mm</strong> de
+              automáticamente si caen al menos <strong>{preview.value.thresholdMm} mm</strong> de
               lluvia en <strong>{preview.value.windowDays} días</strong>.
             </p>
           ) : (
@@ -284,7 +287,7 @@ export function CreateVaultForm({
 
         <TxFeedbackBanner
           state={txState}
-          loadingText="Creando bóveda y su cuenta USDC en Solana Devnet..."
+          loadingText="Creando tu bóveda... esto suele tardar unos segundos."
         />
 
         <div className="flex flex-wrap items-center gap-3">

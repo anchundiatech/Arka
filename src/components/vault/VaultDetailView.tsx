@@ -10,7 +10,6 @@ import {
   getExplorerTxUrl,
 } from "@/lib/config/constants";
 import { formatBaseUnitsToUsdc } from "@/lib/solana/amounts";
-import { shortenAddress } from "@/lib/solana/signer";
 import { readVaultAlias } from "@/lib/solana/vault-aliases";
 import type { UseVaultResult } from "@/hooks/useVault";
 import type { BeneficiaryProfileDTO } from "@/hooks/useBeneficiaryDirectory";
@@ -73,7 +72,7 @@ export function VaultDetailView({
           aria-hidden="true"
         />
         <span className="text-sm text-base-content/70">
-          Consultando bóveda en Solana Devnet...
+          Cargando la bóveda...
         </span>
       </div>
     );
@@ -87,18 +86,13 @@ export function VaultDetailView({
         </p>
         <p className="text-sm text-base-content/75">
           {closeTx.successMessage ??
-            "La bóveda se cerró y el saldo fue reembolsado en Solana Devnet."}
+            "La bóveda se cerró y el saldo restante volvió a tu cuenta."}
         </p>
-        {closeTx.signature && (
-          <p className="tabular break-all font-mono text-xs text-base-content/70">
-            Firma: {closeTx.signature}
-          </p>
-        )}
         <Link
           href="/org"
           className="btn btn-outline min-h-11 border-primary px-5 text-sm font-semibold text-primary"
         >
-          Volver al panel de organización
+          Volver a mis bóvedas
         </Link>
       </section>
     );
@@ -122,7 +116,7 @@ export function VaultDetailView({
             href="/org"
             className="btn btn-primary min-h-11 px-5 text-sm font-semibold"
           >
-            Volver al panel de organización
+            Volver a mis bóvedas
           </Link>
         </div>
       </div>
@@ -154,9 +148,10 @@ export function VaultDetailView({
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-block font-mono text-xs text-primary underline underline-offset-4"
+              title={vault.address.toBase58()}
+              className="mt-2 inline-block text-xs text-primary underline underline-offset-4"
             >
-              PDA: {shortenAddress(vault.address.toBase58(), 8)}
+              Ver registro público de esta bóveda
               <span aria-hidden="true"> ↗</span>
               <span className="sr-only"> (se abre en una pestaña nueva)</span>
             </a>
@@ -176,21 +171,21 @@ export function VaultDetailView({
 
         <dl className="mt-6 grid gap-px border border-base-300 bg-base-300 sm:grid-cols-2 lg:grid-cols-4">
           <div className="bg-base-100 p-4">
-            <dt className="eyebrow">Saldo real on-chain</dt>
+            <dt className="eyebrow">Saldo actual</dt>
             <dd className="tabular mt-2 font-display text-2xl font-semibold">
+              <span className="mr-1 text-base font-normal text-base-content/65">US$</span>
               {formatBaseUnitsToUsdc(vaultTokenBalanceBaseUnits)}
-              <span className="ml-1 font-mono text-xs">USDC</span>
             </dd>
           </div>
           <div className="bg-base-100 p-4">
-            <dt className="eyebrow">Total depositado</dt>
+            <dt className="eyebrow">Total aportado</dt>
             <dd className="tabular mt-2 font-display text-2xl font-semibold">
+              <span className="mr-1 text-base font-normal text-base-content/65">US$</span>
               {formatBaseUnitsToUsdc(vault.totalDeposited)}
-              <span className="ml-1 font-mono text-xs">USDC</span>
             </dd>
           </div>
           <div className="bg-base-100 p-4">
-            <dt className="eyebrow">Regla de activación</dt>
+            <dt className="eyebrow">Se activa con</dt>
             <dd className="tabular mt-2 font-display text-2xl font-semibold">
               {vault.thresholdMm} mm
               <span className="ml-1 text-sm font-normal text-base-content/65">
@@ -199,7 +194,7 @@ export function VaultDetailView({
             </dd>
           </div>
           <div className="bg-base-100 p-4">
-            <dt className="eyebrow">Lectura actual</dt>
+            <dt className="eyebrow">Última lluvia registrada</dt>
             <dd className="tabular mt-2 text-sm font-semibold">
               {vault.lastReadingAt > 0 ? (
                 <>
@@ -209,7 +204,7 @@ export function VaultDetailView({
                   </span>
                 </>
               ) : (
-                "Sin reportes del oráculo"
+                "Aún sin datos de lluvia"
               )}
             </dd>
           </div>
@@ -218,14 +213,14 @@ export function VaultDetailView({
         {vault.status === "triggered" && (
           <div role="status" className="alert alert-soft alert-warning mt-4 alert-vertical items-start gap-2">
             <span className="font-semibold">
-              Evento climático activado ({formatUnixTimestamp(vault.triggeredAt)})
+              Emergencia climática confirmada ({formatUnixTimestamp(vault.triggeredAt)})
             </span>
             <span className="text-sm text-base-content/75">
-              Los beneficiarios registrados pueden ingresar a{" "}
+              Las familias registradas ya pueden entrar a{" "}
               <Link href="/beneficiario" className="font-semibold text-primary underline underline-offset-4">
-                Cobrar fondos
+                Mis apoyos
               </Link>{" "}
-              para retirar su participación en USDC.
+              para cobrar la parte que les corresponde.
             </span>
           </div>
         )}
@@ -255,12 +250,9 @@ export function VaultDetailView({
               Registro de beneficiarios
             </h2>
             <p className="mt-2 text-base-content/70">
-              Solo la cuenta creadora (
-              <code className="font-mono text-xs">
-                {shortenAddress(vault.authority.toBase58(), 6)}
-              </code>
-              ) puede registrar beneficiarios o cerrar la bóveda. Cualquier
-              persona puede aportar USDC mientras esté activa.
+              Solo la organización que creó esta bóveda puede registrar
+              beneficiarios o cerrarla. Cualquier persona puede aportar fondos
+              mientras esté activa.
             </p>
           </section>
         )}
@@ -278,25 +270,25 @@ export function VaultDetailView({
           <div>
             <p className="eyebrow">Operación irreversible</p>
             <h2 className="mt-1 font-display text-2xl font-semibold">
-              Cerrar y recuperar saldo
+              Cerrar y recuperar el dinero
             </h2>
             <p className="mt-2 text-sm text-base-content/70">
               {vault.status === "active"
-                ? "Puedes cerrar la bóveda y recuperar el saldo USDC restante mientras siga activa."
-                : "Todos los beneficiarios ya cobraron; puedes cerrar la cuenta de la bóveda."}
+                ? "Puedes cerrar la bóveda y recuperar el dinero restante mientras no se haya activado la emergencia."
+                : "Todos los beneficiarios ya cobraron; puedes cerrar la bóveda."}
             </p>
           </div>
 
           <TxFeedbackBanner
             state={closeTx}
-            loadingText="Cerrando bóveda en Solana Devnet..."
+            loadingText="Cerrando la bóveda..."
           />
 
           {confirmClose ? (
             <div role="alert" className="alert alert-soft alert-error alert-vertical items-start gap-3">
               <span className="font-semibold">
-                ¿Cerrar la bóveda #{vault.vaultId.toString()}? Esta acción no se
-                puede deshacer.
+                ¿Cerrar la bóveda {alias ?? `#${vault.vaultId.toString()}`}? Esta
+                acción no se puede deshacer.
               </span>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -333,13 +325,13 @@ export function VaultDetailView({
       )}
 
       <section className="rounded-box border border-base-300 bg-base-100 p-5 sm:p-6">
-        <p className="eyebrow">Devnet</p>
+        <p className="eyebrow">Historial</p>
         <h2 className="mt-1 font-display text-2xl font-semibold">
           Actividad reciente
         </h2>
         {recentSignatures.length === 0 ? (
           <p className="mt-2 text-sm text-base-content/70">
-            Sin transacciones registradas aún.
+            Todavía no hay movimientos.
           </p>
         ) : (
           <ul className="mt-4 divide-y divide-base-300 border-t border-base-300 text-sm">
@@ -348,22 +340,31 @@ export function VaultDetailView({
                 key={item.signature}
                 className="flex flex-wrap items-center justify-between gap-2 py-3"
               >
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${item.failed ? "bg-error" : "bg-success"}`}
+                  />
+                  <span className="font-medium">
+                    {item.failed ? "Operación no completada" : "Operación completada"}
+                  </span>
+                  <span className="tabular text-xs text-base-content/65">
+                    ·{" "}
+                    {item.blockTime
+                      ? formatUnixTimestamp(item.blockTime)
+                      : "Reciente"}
+                  </span>
+                </span>
                 <a
                   href={getExplorerTxUrl(item.signature, solanaNetwork)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block font-mono text-xs text-primary underline underline-offset-4"
+                  className="inline-block text-xs text-primary underline underline-offset-4"
                 >
-                  {shortenAddress(item.signature, 10)}
+                  Ver comprobante
                   <span aria-hidden="true"> ↗</span>
                   <span className="sr-only"> (se abre en una pestaña nueva)</span>
                 </a>
-                <span className="tabular text-xs text-base-content/70">
-                  {item.failed ? "Fallida · " : "Confirmada · "}
-                  {item.blockTime
-                    ? formatUnixTimestamp(item.blockTime)
-                    : "Reciente"}
-                </span>
               </li>
             ))}
           </ul>
